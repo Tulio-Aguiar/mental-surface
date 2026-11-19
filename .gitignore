@@ -4,6 +4,7 @@ __pycache__/
 corpus/
 exports/
 viz/data/*/
+viz/data/busca.sqlite*
 *.npy
 
 # dados pessoais e arquivos gerados fora do versionamento
