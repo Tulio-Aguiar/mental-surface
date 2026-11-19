@@ -30,3 +30,5 @@ docs/*
 !docs/limpeza_*.md
 pipeline/seeds_config.json
 seeds_config.json
+
+.cursor/
