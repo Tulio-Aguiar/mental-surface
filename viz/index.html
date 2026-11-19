@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mental Surface</title>
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <div id="loading" class="loading-screen hidden">
+      <div class="loading-dots"><span></span><span></span><span></span></div>
+    </div>
+
+    <div id="entry">
+      <div class="entry-title">Mental Surface</div>
+      <div class="entry-subtitle">cartografia do pensamento</div>
+      <div class="entry-divider"></div>
+
+      <div class="entry-bodies">
+        <div class="body-card" id="btn-personal" data-corpus="personal_brain">
+          <div class="body-label">Personal Brain</div>
+          <div class="body-desc">
+            pensamento solitário<br />emocional · não linear
+          </div>
+          <div class="body-count" id="node-count-personal">— nós</div>
+        </div>
+        <div class="body-card" id="btn-claude" data-corpus="brain_with_claude">
+          <div class="body-label">Brain with Claude</div>
+          <div class="body-desc">
+            pensamento em diálogo<br />articulado · interlocutor
+          </div>
+          <div class="body-count" id="node-count-claude">— nós</div>
+        </div>
+        <div class="body-card" id="btn-others" data-corpus="brain_with_others">
+          <div class="body-label">Brain with Others</div>
+          <div class="body-desc">
+            pensamento cruzado<br />chatgpt · gemini · poesias
+          </div>
+          <div class="body-count" id="node-count-others">— nós</div>
+        </div>
+        <div class="body-card" id="btn-psi" data-corpus="psi_connections">
+          <div class="body-label">PsiConnections</div>
+          <div class="body-desc">
+            convergências<br />pares semânticos · assimetria
+          </div>
+          <div class="body-count" id="node-count-psi">em construção</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="hud">
+      <div class="hud-title">
+        <div class="hud-title-main" id="back-btn">Mental Surface</div>
+        <div class="hud-title-sub" id="hud-corpus-name">—</div>
+      </div>
+
+      <div class="hud-search">
+        <input
+          class="search-input"
+          id="search-input"
+          type="text"
+          placeholder="buscar no corpus..."
+          spellcheck="false"
+          autocomplete="off"
+        />
+        <div class="search-count" id="search-count"></div>
+        <button class="search-clear" id="search-clear">✕</button>
+      </div>
+
+      <div class="hud-topology">
+        <span class="topo-label">topologia</span>
+        <button class="topo-btn active" data-topo="distributed">
+          distribuída
+        </button>
+        <button class="topo-btn" data-topo="decentralized">
+          descentralizada
+        </button>
+        <button class="topo-btn" data-topo="centralized">centralizada</button>
+      </div>
+      <div class="stats-block">
+        <div class="stat-line">nós <span id="stat-nodes">—</span></div>
+        <div class="stat-line">arestas <span id="stat-edges">—</span></div>
+        <div class="stat-line">topologia <span id="stat-topo">—</span></div>
+      </div>
+      <div class="legend-block">
+        <div class="legend-item" data-col="default">
+          <div class="legend-dot" style="background: var(--col-default)"></div>
+          padrão
+        </div>
+        <div class="legend-item" data-col="blue">
+          <div class="legend-dot" style="background: var(--col-blue)"></div>
+          entrada comum
+        </div>
+        <div class="legend-item" data-col="green">
+          <div class="legend-dot" style="background: var(--col-green)"></div>
+          revisitar
+        </div>
+        <div class="legend-item" data-col="red">
+          <div class="legend-dot" style="background: var(--col-red)"></div>
+          pensamento importante
+        </div>
+      </div>
+
+      <div class="hud-hint">
+        arrastar · orbitar<br />scroll · zoom<br />clique · abrir
+      </div>
+      <button class="save-btn" id="save-colors">salvar classificações</button>
+    </div>
+
+    <div id="panel">
+      <div id="panel-resize"></div>
+      <button class="panel-close" id="panel-close">✕</button>
+      <div class="panel-header">
+        <div class="panel-title" id="panel-title"></div>
+        <div class="panel-meta" id="panel-meta"></div>
+        <div class="panel-colors">
+          <span class="color-label">classificar</span>
+          <button
+            class="color-btn active"
+            data-col="default"
+            title="padrão"
+          ></button>
+          <button
+            class="color-btn"
+            data-col="blue"
+            title="entrada comum"
+          ></button>
+          <button class="color-btn" data-col="green" title="revisitar"></button>
+          <button
+            class="color-btn"
+            data-col="red"
+            title="pensamento importante"
+          ></button>
+          <span class="color-desc" id="color-desc">padrão</span>
+        </div>
+      </div>
+
+      <div class="panel-body">
+        <div class="panel-content" id="panel-content"></div>
+        <div class="panel-neighbors" id="panel-neighbors"></div>
+      </div>
+    </div>
+
+    <div id="tooltip">
+      <div class="tooltip-inner">
+        <div class="tooltip-title" id="tt-title"></div>
+        <div class="tooltip-meta" id="tt-meta"></div>
+      </div>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="js/main.js"></script>
+    <!-- MediaPipe Hands (CDN) -->
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"
+      crossorigin="anonymous"
+    ></script>
+
+    <!-- Mental Surface — Hand Layer -->
+    <script src="js/hand/hand-tracker.js"></script>
+    <script src="js/hand/hand-overlay.js"></script>
+    <script src="js/hand/main-hand-patch.js"></script>
+  </body>
+</html>

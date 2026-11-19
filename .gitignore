@@ -1,0 +1,32 @@
+venv/
+__pycache__/
+*.pyc
+corpus/
+exports/
+viz/data/*/
+*.npy
+
+# dados pessoais e arquivos gerados fora do versionamento
+rascunhos/
+rascunhos_divergencias.md
+_arquivo_auditoria/
+snapshot_codigo_*.md
+pipeline/log_*.txt
+*.log
+*.zip
+*.bundle
+Thumbs.db
+.DS_Store
+node_modules/
+.vscode/
+.idea/
+*.bak
+*.bak[0-9]*
+viz/data/renomeacoes.json
+*.npz
+
+# fora da lista de publicacao
+docs/*
+!docs/limpeza_*.md
+pipeline/seeds_config.json
+seeds_config.json
