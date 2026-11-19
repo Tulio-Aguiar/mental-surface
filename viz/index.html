@@ -67,6 +67,23 @@
         <button class="search-clear" id="search-clear">✕</button>
       </div>
 
+      <div id="busca-box">
+        <div class="busca-linha">
+          <input id="busca-q" type="text" placeholder="busca textual (ENTER)..." spellcheck="false" autocomplete="off" />
+        </div>
+        <div class="busca-linha">
+          <select id="busca-corpo">
+            <option value="">todos os corpos</option>
+            <option value="personal_brain">personal</option>
+            <option value="brain_with_claude">claude</option>
+            <option value="brain_with_others">others</option>
+          </select>
+          <input id="busca-de" type="text" placeholder="de AAAA-MM" />
+          <input id="busca-ate" type="text" placeholder="até AAAA-MM" />
+        </div>
+        <div id="busca-lista"></div>
+      </div>
+
       <div class="hud-topology">
         <span class="topo-label">topologia</span>
         <button class="topo-btn active" data-topo="distributed">
@@ -152,6 +169,7 @@
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="js/main.js"></script>
+    <script src="js/busca.js"></script>
     <!-- MediaPipe Hands (CDN) -->
     <script
       src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"

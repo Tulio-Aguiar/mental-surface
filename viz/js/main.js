@@ -17,13 +17,10 @@ const COLOR_LABELS = {
 const COLORS_KEY = "ms_personal_brain_colors";
 
 // ── State ────────────────────────────────────────────────────────────────────
-let nodeScales = [];
 let NODES = [],
   EDGES = [];
 let activeCorpus = "personal_brain";
 let scene, camera, renderer, raycaster, mouse;
-let nodesMesh = [],
-  edgesLine;
 let currentTopo = "distributed";
 let searchQuery = "";
 let activeFilters = new Set(["default", "blue", "green", "red"]);
@@ -163,11 +160,70 @@ function loadSessionFromStorage() {
 }
 
 // ── Three.js init ─────────────────────────────────────────────────────────────
+// Cena: um único THREE.Points (nós) e um único LineSegments (arestas), com atributos por vértice.
+let nodePoints = null,
+  edgeLines = null;
+let nodePos = null; // Float32Array n*3 (posição atual de cada nó)
+let nodeColor = null; // Float32Array n*3
+let nodeSize = null; // Float32Array n (tamanho desenhado = raio base * escala animada)
+let nodeOpacity = null; // Float32Array n
+let nodeBaseSize = null; // raio base por nó (cresce com o grau)
+let nodeBaseOpacity = null;
+let nodeScales = null; // escala animada por nó (pulso e hover/seleção)
+let nodeVisibleFlags = null; // Uint8Array: passa nos filtros de cor e na busca
+let nodeDegree = null;
+let ADJ = []; // lista de adjacência pré-calculada: ADJ[i] = [{ n: vizinho, e: índice da aresta, w: peso }]
+let edgePos = null; // Float32Array E*6
+let edgeColorBase = null; // Float32Array E*8 (RGBA x 2 vértices)
+let edgeColorDim = null; // idem, com todas as arestas esmaecidas (estado de destaque)
+let edgeColorAttr = null;
+let pointUniforms = null;
+
+const FOV = 55;
+const REF_ARESTAS = 181178; // grafo denso de referência para o brilho das arestas
+const EDGE_CURADA = [0.0, 1.0, 0.95];
+const EDGE_NORMAL = [0.7, 0.63, 0.47];
+
+const POINT_VERT = `
+  attribute vec3 aColor;
+  attribute float aSize;
+  attribute float aOpacity;
+  uniform float uScale;
+  varying vec3 vColor;
+  varying float vOpacity;
+  #include <fog_pars_vertex>
+  void main() {
+    vColor = aColor;
+    vOpacity = aOpacity;
+    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+    gl_PointSize = aSize * uScale / -mvPosition.z;
+    gl_Position = projectionMatrix * mvPosition;
+    #include <fog_vertex>
+  }`;
+const POINT_FRAG = `
+  varying vec3 vColor;
+  varying float vOpacity;
+  #include <fog_pars_fragment>
+  void main() {
+    float d = length(gl_PointCoord - 0.5);
+    if (d > 0.5) discard;
+    gl_FragColor = vec4(vColor, vOpacity * smoothstep(0.5, 0.44, d));
+    #include <fog_fragment>
+  }`;
+
+function updatePointScale() {
+  // diâmetro em pixels de uma esfera de raio r a distância d: r * H / (d * tan(fov/2))
+  if (pointUniforms) {
+    pointUniforms.uScale.value =
+      renderer.domElement.height / Math.tan((FOV * Math.PI) / 360);
+  }
+}
+
 function initThree() {
   scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0x080810, 0.016);
 
-  camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 200);
+  camera = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.1, 200);
   updateCamera();
 
   renderer = new THREE.WebGLRenderer({
@@ -179,13 +235,14 @@ function initThree() {
   renderer.setClearColor(0x080810, 1);
 
   raycaster = new THREE.Raycaster();
+  raycaster.params.Points.threshold = 0.15; // em unidades do mapa (raio dos nós: 0,06 a 0,18)
   mouse = new THREE.Vector2();
-  scene.add(new THREE.AmbientLight(0xffffff, 0.1));
 
   window.addEventListener("resize", () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
+    updatePointScale();
   });
 
   const cv = document.getElementById("canvas");
@@ -275,62 +332,120 @@ function getPositions(topo) {
 }
 
 // ── Scene build ───────────────────────────────────────────────────────────────
-function nodeVisible(mesh) {
-  const cor = mesh.userData.cor || "default";
+let searchRegex = null; // regex da busca atual (montada uma vez por consulta)
+
+function nodeVisible(i) {
+  const cor = NODES[i].cor || "default";
   if (!activeFilters.has(cor)) return false;
-  if (!searchQuery) return true;
-  const q = searchQuery.toLowerCase();
-  const regex = new RegExp(
-    `\\b${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`,
-    "i",
-  );
+  if (!searchRegex) return true;
   return (
-    regex.test(mesh.userData.title || "") ||
-    regex.test(mesh.userData.content || "")
+    searchRegex.test(NODES[i].titulo || "") ||
+    searchRegex.test(NODES[i].conteudo || "")
   );
 }
 
+function colorOf(i) {
+  return COLOR_MAP[NODES[i].cor] || COLOR_MAP.default;
+}
+
+function disposeScene() {
+  for (const o of [nodePoints, edgeLines]) {
+    if (!o) continue;
+    scene.remove(o);
+    o.geometry.dispose();
+    o.material.dispose();
+  }
+  nodePoints = edgeLines = null;
+}
+
+function edgeColors(e, ativa, destaque) {
+  // RGBA de um vértice. Sem destaque: curadas em ciano; demais com brilho proporcional ao peso e à raridade
+  // das arestas. Com destaque: arestas do nó selecionado acesas, o resto esmaecido.
+  if (e.curado) return [...EDGE_CURADA, destaque ? (ativa ? 1.0 : 0.5) : 1.0];
+  if (destaque) {
+    return ativa ? [0.85, 0.72, 0.42, e.weight * 0.85] : [0.4, 0.4, 0.4, 0.03];
+  }
+  const alfa = Math.min(0.3, 0.044 * (REF_ARESTAS / Math.max(EDGES.length, 1)) * e.weight);
+  return [...EDGE_NORMAL, alfa];
+}
+
 function buildScene(topo) {
-  nodesMesh.forEach((m) => scene.remove(m));
-  nodesMesh = [];
-  nodeScales = [];
-  if (edgesLine) scene.remove(edgesLine);
+  disposeScene();
+  const n = NODES.length;
 
-  const positions = getPositions(topo);
-  const connCount = new Array(NODES.length).fill(0);
-  EDGES.forEach((e) => {
-    connCount[e.source]++;
-    connCount[e.target]++;
+  // adjacência e grau, calculados uma vez
+  ADJ = Array.from({ length: n }, () => []);
+  EDGES.forEach((e, idx) => {
+    ADJ[e.source].push({ n: e.target, e: idx, w: e.weight });
+    ADJ[e.target].push({ n: e.source, e: idx, w: e.weight });
   });
-  const maxConn = Math.max(...connCount) || 1;
+  nodeDegree = ADJ.map((a) => a.length);
+  const maxConn = Math.max(...nodeDegree) || 1;
 
-  NODES.forEach((node, i) => {
-    const t = connCount[i] / maxConn;
-    const size = 0.06 + t * 0.12;
-    const geo = new THREE.SphereGeometry(size, 10, 10);
-    const cor = node.cor || "default";
-    const c = COLOR_MAP[cor] || COLOR_MAP.default;
-    const mat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(c.r, c.g, c.b),
+  nodePos = new Float32Array(n * 3);
+  nodeColor = new Float32Array(n * 3);
+  nodeSize = new Float32Array(n);
+  nodeOpacity = new Float32Array(n);
+  nodeBaseSize = new Float32Array(n);
+  nodeBaseOpacity = new Float32Array(n);
+  nodeScales = new Float32Array(n).fill(1);
+  nodeVisibleFlags = new Uint8Array(n).fill(1);
+  getPositions(topo).forEach((p, i) => p.toArray(nodePos, i * 3));
+  for (let i = 0; i < n; i++) {
+    const t = nodeDegree[i] / maxConn;
+    nodeBaseSize[i] = 0.06 + t * 0.12;
+    nodeBaseOpacity[i] = 0.75 + t * 0.25;
+    nodeSize[i] = nodeBaseSize[i];
+    nodeOpacity[i] = nodeBaseOpacity[i];
+    const c = colorOf(i);
+    nodeColor.set([c.r, c.g, c.b], i * 3);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(nodePos, 3));
+  geo.setAttribute("aColor", new THREE.BufferAttribute(nodeColor, 3));
+  geo.setAttribute("aSize", new THREE.BufferAttribute(nodeSize, 1).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute("aOpacity", new THREE.BufferAttribute(nodeOpacity, 1).setUsage(THREE.DynamicDrawUsage));
+  pointUniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uScale: { value: 1 } }]);
+  nodePoints = new THREE.Points(
+    geo,
+    new THREE.ShaderMaterial({
+      uniforms: pointUniforms,
+      vertexShader: POINT_VERT,
+      fragmentShader: POINT_FRAG,
       transparent: true,
-      opacity: 0.75 + t * 0.25,
-    });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.copy(positions[i]);
-    mesh.userData = {
-      index: i,
-      title: node.titulo,
-      content: node.conteudo || "",
-      connections: connCount[i],
-      cor,
-    };
-    scene.add(mesh);
-    nodesMesh.push(mesh);
-    nodeScales.push(1.0);
-  });
+      depthWrite: false,
+      fog: true,
+    }),
+  );
+  nodePoints.frustumCulled = false;
+  nodePoints.renderOrder = 1; // nós por cima das arestas
+  updatePointScale();
 
-  rebuildEdges(positions);
-  rebuildEdgesCuradas(positions);
+  // arestas: um LineSegments, 2 vértices por aresta
+  const m = EDGES.length;
+  edgePos = new Float32Array(m * 6);
+  edgeColorBase = new Float32Array(m * 8);
+  edgeColorDim = new Float32Array(m * 8);
+  EDGES.forEach((e, idx) => {
+    edgeColorBase.set([...edgeColors(e, false, false), ...edgeColors(e, false, false)], idx * 8);
+    edgeColorDim.set([...edgeColors(e, false, true), ...edgeColors(e, false, true)], idx * 8);
+  });
+  const egeo = new THREE.BufferGeometry();
+  egeo.setAttribute("position", new THREE.BufferAttribute(edgePos, 3).setUsage(THREE.DynamicDrawUsage));
+  edgeColorAttr = new THREE.BufferAttribute(new Float32Array(edgeColorBase), 4).setUsage(THREE.DynamicDrawUsage);
+  egeo.setAttribute("color", edgeColorAttr);
+  edgeLines = new THREE.LineSegments(
+    egeo,
+    new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }),
+  );
+  edgeLines.frustumCulled = false;
+  updateEdgePositions();
+
+  scene.add(edgeLines);
+  scene.add(nodePoints);
+  hoveredNode = selectedNode = null;
+  nodePoints.geometry.computeBoundingSphere();
   updateVisibility();
   document.getElementById("stat-topo").textContent = topo;
   document
@@ -338,60 +453,56 @@ function buildScene(topo) {
     .forEach((b) => b.classList.toggle("active", b.dataset.topo === topo));
 }
 
-function rebuildEdges(positions) {
-  if (edgesLine) scene.remove(edgesLine);
-  const verts = [],
-    cols = [];
-  EDGES.forEach((e) => {
-    const p1 = positions ? positions[e.source] : nodesMesh[e.source].position;
-    const p2 = positions ? positions[e.target] : nodesMesh[e.target].position;
-    verts.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
-    if (e.curado) {
-      cols.push(0.0, 1.0, 0.95, 0.9, 0.0, 1.0, 0.95, 0.9);
-    } else {
-      const a = e.weight * 0.22;
-      cols.push(0.7, 0.63, 0.47, a, 0.7, 0.63, 0.47, a);
-    }
-  });
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
-  geo.setAttribute("color", new THREE.Float32BufferAttribute(cols, 4));
-  edgesLine = new THREE.LineSegments(
-    geo,
-    new THREE.LineBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.2,
-    }),
-  );
-  scene.add(edgesLine);
+function updateEdgePositions() {
+  for (let k = 0; k < EDGES.length; k++) {
+    const a = EDGES[k].source * 3,
+      b = EDGES[k].target * 3,
+      o = k * 6;
+    edgePos[o] = nodePos[a];
+    edgePos[o + 1] = nodePos[a + 1];
+    edgePos[o + 2] = nodePos[a + 2];
+    edgePos[o + 3] = nodePos[b];
+    edgePos[o + 4] = nodePos[b + 1];
+    edgePos[o + 5] = nodePos[b + 2];
+  }
+  edgeLines.geometry.attributes.position.needsUpdate = true;
+}
+
+// Opacidade dos nós conforme filtros (0 = oculto) e destaque do nó selecionado (vizinhos em 1, resto em 0,08).
+function applyNodeState() {
+  const vizinhos = selectedNode === null ? null : new Set([selectedNode, ...ADJ[selectedNode].map((a) => a.n)]);
+  for (let i = 0; i < NODES.length; i++) {
+    nodeOpacity[i] = !nodeVisibleFlags[i] ? 0 : vizinhos ? (vizinhos.has(i) ? 1.0 : 0.08) : nodeBaseOpacity[i];
+  }
+  nodePoints.geometry.attributes.aOpacity.needsUpdate = true;
 }
 
 function updateVisibility() {
-  nodesMesh.forEach((mesh) => {
-    mesh.visible = nodeVisible(mesh);
-  });
+  const q = searchQuery.toLowerCase();
+  searchRegex = q ? new RegExp(`\\b${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i") : null;
+  for (let i = 0; i < NODES.length; i++) nodeVisibleFlags[i] = nodeVisible(i) ? 1 : 0;
+  applyNodeState();
 }
 
 // ── Topology transition ───────────────────────────────────────────────────────
 function transitionTo(topo) {
   if (topo === currentTopo) return;
   currentTopo = topo;
-  const oldPos = nodesMesh.map((m) => m.position.clone());
-  const newPos = getPositions(topo);
+  const oldPos = new Float32Array(nodePos);
+  const newPos = new Float32Array(NODES.length * 3);
+  getPositions(topo).forEach((p, i) => p.toArray(newPos, i * 3));
   const dur = 1200,
     start = performance.now();
   function tick(now) {
     const t = Math.min((now - start) / dur, 1);
     const e = t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
-    nodesMesh.forEach((m, i) =>
-      m.position.lerpVectors(oldPos[i], newPos[i], e),
-    );
-    rebuildEdges(null);
-    rebuildEdgesCuradas(null);
+    for (let k = 0; k < nodePos.length; k++) nodePos[k] = oldPos[k] + (newPos[k] - oldPos[k]) * e;
+    nodePoints.geometry.attributes.position.needsUpdate = true;
+    updateEdgePositions();
     if (t < 1) {
       requestAnimationFrame(tick);
     } else {
+      nodePoints.geometry.computeBoundingSphere();
       document.getElementById("stat-topo").textContent = topo;
       document
         .querySelectorAll(".topo-btn")
@@ -410,6 +521,15 @@ function updateCamera() {
     radius * Math.sin(phi) * Math.sin(theta),
   );
   camera.lookAt(0, 0, 0);
+}
+
+// ── Seleção (raycaster em Points) ─────────────────────────────────────────────
+// Devolve o índice do nó visível mais próximo da câmera sob o ponteiro (ndc: THREE.Vector2), ou null.
+function pickNode(ndc) {
+  if (!nodePoints) return null;
+  raycaster.setFromCamera(ndc, camera);
+  const hit = raycaster.intersectObject(nodePoints).find((h) => nodeVisibleFlags[h.index]);
+  return hit ? hit.index : null;
 }
 
 // ── Map mouse events ──────────────────────────────────────────────────────────
@@ -443,22 +563,16 @@ function onMouseMove(e) {
     raycastScheduled = true;
     requestAnimationFrame(() => {
       raycastScheduled = false;
-      raycaster.setFromCamera(mouse, camera);
-      const hits = raycaster.intersectObjects(
-        nodesMesh.filter((m) => m.visible),
-      );
-      if (hits.length > 0) {
-        hoveredNode = hits[0].object;
-        const d = hoveredNode.userData;
-        document.getElementById("tt-title").textContent = d.title;
+      hoveredNode = pickNode(mouse);
+      if (hoveredNode !== null) {
+        document.getElementById("tt-title").textContent = NODES[hoveredNode].titulo;
         document.getElementById("tt-meta").textContent =
-          d.connections + " conexões";
+          nodeDegree[hoveredNode] + " conexões";
         document.getElementById("tooltip").style.left = latestMouse.x + "px";
         document.getElementById("tooltip").style.top = latestMouse.y + "px";
         document.getElementById("tooltip").classList.add("visible");
         document.body.style.cursor = "pointer";
       } else {
-        hoveredNode = null;
         document.getElementById("tooltip").classList.remove("visible");
         document.body.style.cursor = "crosshair";
       }
@@ -468,7 +582,7 @@ function onMouseMove(e) {
 
 function onCanvasClick() {
   if (mouseMovedAfterDown) return;
-  if (!hoveredNode) {
+  if (hoveredNode === null) {
     closePanel();
     return;
   }
@@ -476,37 +590,28 @@ function onCanvasClick() {
 }
 
 // ── Panel ─────────────────────────────────────────────────────────────────────
-function openPanel(mesh) {
-  selectedNode = mesh;
-  const d = mesh.userData;
-  document.getElementById("panel-title").textContent = d.title;
+function openPanel(index) {
+  selectedNode = index;
+  document.getElementById("panel-title").textContent = NODES[index].titulo;
   document.getElementById("panel-meta").textContent =
-    d.connections + " conexões semânticas";
+    nodeDegree[index] + " conexões semânticas";
   document.getElementById("panel-content").textContent =
-    d.content || "(sem conteúdo)";
-  const cor = NODES[d.index].cor || "default";
+    NODES[index].conteudo || "(sem conteúdo)";
+  const cor = NODES[index].cor || "default";
   document
     .querySelectorAll(".color-btn")
     .forEach((b) => b.classList.toggle("active", b.dataset.col === cor));
   document.getElementById("color-desc").textContent =
     COLOR_LABELS[cor] || "padrão";
-  renderNeighbors(d.index);
+  renderNeighbors(index);
   document.getElementById("panel").classList.add("open");
   panelOpen = true;
-  highlightNeighbors(d.index);
+  highlightNeighbors(index);
 }
 
 function renderNeighbors(nodeIndex) {
   const container = document.getElementById("panel-neighbors");
-  const neighbors = [];
-  EDGES.forEach((e) => {
-    if (e.source === nodeIndex)
-      neighbors.push({ index: e.target, weight: e.weight });
-    if (e.target === nodeIndex)
-      neighbors.push({ index: e.source, weight: e.weight });
-  });
-  neighbors.sort((a, b) => b.weight - a.weight);
-  const top = neighbors.slice(0, 5);
+  const top = [...ADJ[nodeIndex]].sort((a, b) => b.w - a.w).slice(0, 5);
   if (top.length === 0) {
     container.innerHTML = "";
     return;
@@ -514,23 +619,18 @@ function renderNeighbors(nodeIndex) {
   container.innerHTML =
     `<div class="neighbors-label">vizinhos semânticos</div>` +
     top
-      .map((n) => {
-        const node = NODES[n.index];
-        const pct = Math.round(n.weight * 100);
-        return `<div class="neighbor-item" data-index="${n.index}">
+      .map((a) => {
+        const pct = Math.round(a.w * 100);
+        return `<div class="neighbor-item" data-index="${a.n}">
         <span class="neighbor-weight">${pct}%</span>
-        <span class="neighbor-title">${node.titulo}</span>
+        <span class="neighbor-title">${NODES[a.n].titulo}</span>
       </div>`;
       })
       .join("");
   container.querySelectorAll(".neighbor-item").forEach((item) => {
     item.addEventListener("click", () => {
-      const idx = parseInt(item.dataset.index);
-      const mesh = nodesMesh[idx];
-      if (mesh) {
-        openPanel(mesh);
-        document.querySelector(".panel-body").scrollTop = 0;
-      }
+      openPanel(parseInt(item.dataset.index));
+      document.querySelector(".panel-body").scrollTop = 0;
     });
   });
 }
@@ -542,116 +642,38 @@ function closePanel() {
   clearHighlight();
 }
 
+// Destaque pela lista de adjacência: nós vizinhos acesos e arestas do nó selecionado em destaque.
 function highlightNeighbors(nodeIndex) {
-  const neighbors = new Set();
-  neighbors.add(nodeIndex);
-  EDGES.forEach((e) => {
-    if (e.source === nodeIndex) neighbors.add(e.target);
-    if (e.target === nodeIndex) neighbors.add(e.source);
-  });
-
-  nodesMesh.forEach((mesh, i) => {
-    if (neighbors.has(i)) {
-      mesh.material.opacity = 1.0;
-      mesh.material.color.setRGB(
-        ...Object.values(COLOR_MAP[mesh.userData.cor] || COLOR_MAP.default),
-      );
-    } else {
-      mesh.material.opacity = 0.08;
-    }
-  });
-
-  if (edgesLine) scene.remove(edgesLine);
-  const verts = [],
-    cols = [];
-  EDGES.forEach((e) => {
-    const p1 = nodesMesh[e.source].position;
-    const p2 = nodesMesh[e.target].position;
-    verts.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
-    const isActive = e.source === nodeIndex || e.target === nodeIndex;
-    if (e.curado && isActive) {
-      cols.push(0.0, 1.0, 0.95, 1.0, 0.0, 1.0, 0.95, 1.0);
-    } else if (e.curado) {
-      cols.push(0.0, 1.0, 0.95, 0.5, 0.0, 1.0, 0.95, 0.5);
-    } else {
-      const a = isActive ? e.weight * 0.85 : 0.03;
-      const r = isActive ? 0.85 : 0.4;
-      const g = isActive ? 0.72 : 0.4;
-      const b = isActive ? 0.42 : 0.4;
-      cols.push(r, g, b, a, r, g, b, a);
-    }
-  });
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
-  geo.setAttribute("color", new THREE.Float32BufferAttribute(cols, 4));
-  edgesLine = new THREE.LineSegments(
-    geo,
-    new THREE.LineBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      opacity: 1,
-    }),
-  );
-  scene.add(edgesLine);
+  selectedNode = nodeIndex;
+  applyNodeState();
+  edgeColorAttr.array.set(edgeColorDim);
+  for (const { e } of ADJ[nodeIndex]) {
+    edgeColorAttr.array.set(
+      [...edgeColors(EDGES[e], true, true), ...edgeColors(EDGES[e], true, true)],
+      e * 8,
+    );
+  }
+  edgeColorAttr.needsUpdate = true;
 }
 
 function clearHighlight() {
-  const connCount = new Array(NODES.length).fill(0);
-  EDGES.forEach((e) => {
-    connCount[e.source]++;
-    connCount[e.target]++;
-  });
-  const maxConn = Math.max(...connCount) || 1;
-
-  nodesMesh.forEach((mesh, i) => {
-    if (!mesh) return;
-    const t = connCount[i] / maxConn;
-    const cor = NODES[i] ? NODES[i].cor || "default" : "default";
-    const c = COLOR_MAP[cor] || COLOR_MAP.default;
-    mesh.material.color.setRGB(c.r, c.g, c.b);
-    mesh.material.opacity = 0.75 + t * 0.25;
-    mesh.visible = true;
-  });
-
-  const positions = getPositions(currentTopo);
-  rebuildEdges(positions);
-  rebuildEdgesCuradas(positions);
-}
-
-function rebuildEdgesCuradas(positions) {
-  if (window.edgesLineCurada) scene.remove(window.edgesLineCurada);
-  const verts = [];
-  EDGES.forEach((e) => {
-    if (!e.curado) return;
-    const p1 = positions ? positions[e.source] : nodesMesh[e.source].position;
-    const p2 = positions ? positions[e.target] : nodesMesh[e.target].position;
-    verts.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
-  });
-  if (verts.length === 0) return;
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
-  window.edgesLineCurada = new THREE.LineSegments(
-    geo,
-    new THREE.LineBasicMaterial({
-      color: new THREE.Color(0.0, 1.0, 0.95),
-      transparent: false,
-      opacity: 1.0,
-    }),
-  );
-  scene.add(window.edgesLineCurada);
+  if (!nodePoints) return;
+  selectedNode = null;
+  applyNodeState();
+  edgeColorAttr.array.set(edgeColorBase);
+  edgeColorAttr.needsUpdate = true;
 }
 
 document.getElementById("panel-close").addEventListener("click", closePanel);
 
 document.querySelectorAll(".color-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
-    if (!selectedNode) return;
+    if (selectedNode === null) return;
     const col = btn.dataset.col;
-    const idx = selectedNode.userData.index;
-    NODES[idx].cor = col;
-    selectedNode.userData.cor = col;
+    NODES[selectedNode].cor = col;
     const c = COLOR_MAP[col] || COLOR_MAP.default;
-    selectedNode.material.color.setRGB(c.r, c.g, c.b);
+    nodeColor.set([c.r, c.g, c.b], selectedNode * 3);
+    nodePoints.geometry.attributes.aColor.needsUpdate = true;
     document
       .querySelectorAll(".color-btn")
       .forEach((b) => b.classList.toggle("active", b.dataset.col === col));
@@ -690,7 +712,7 @@ function updateSearchCount() {
     el.classList.remove("visible");
     return;
   }
-  const count = nodesMesh.filter((m) => nodeVisible(m)).length;
+  const count = nodeVisibleFlags ? nodeVisibleFlags.reduce((soma, v) => soma + v, 0) : 0;
   el.textContent = count;
   el.classList.add("visible");
 }
@@ -770,17 +792,20 @@ function render() {
   spherical.radius += (targetSpherical.radius - spherical.radius) * 0.06;
   updateCamera();
   if (!isDragging && !panelOpen) targetSpherical.theta += 0.0003;
-  const t = performance.now() * 0.001;
-  nodesMesh.forEach((mesh, i) => {
-    if (!mesh.visible) return;
-    const pulse = 1 + Math.sin(t * 0.8 + i * 0.4) * 0.04;
-    const target = mesh === hoveredNode || mesh === selectedNode ? 1.7 : pulse;
-    nodeScales[i] =
-      nodeScales[i] !== undefined
-        ? nodeScales[i] + (target - nodeScales[i]) * 0.12
-        : target;
-    mesh.scale.setScalar(nodeScales[i]);
-  });
+  if (nodePoints) {
+    const t = performance.now() * 0.001;
+    for (let i = 0; i < nodeSize.length; i++) {
+      if (!nodeVisibleFlags[i]) {
+        nodeSize[i] = 0;
+        continue;
+      }
+      const pulse = 1 + Math.sin(t * 0.8 + i * 0.4) * 0.04;
+      const target = i === hoveredNode || i === selectedNode ? 1.7 : pulse;
+      nodeScales[i] += (target - nodeScales[i]) * 0.12;
+      nodeSize[i] = nodeBaseSize[i] * nodeScales[i];
+    }
+    nodePoints.geometry.attributes.aSize.needsUpdate = true;
+  }
   renderer.render(scene, camera);
 }
 

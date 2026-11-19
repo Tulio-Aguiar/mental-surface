@@ -26,23 +26,21 @@
       handMouse.x = hs.pointer.x;
       handMouse.y = hs.pointer.y;
 
-      raycaster.setFromCamera(handMouse, camera);
-      const hits = raycaster.intersectObjects(nodesMesh.filter((m) => m.visible));
-      if (hits.length > 0) {
-        hoveredNode = hits[0].object;
-        const d = hoveredNode.userData;
+      const idx = pickNode(handMouse);
+      if (idx !== null) {
+        hoveredNode = idx;
         // Converte NDC de volta para pixels para posicionar o tooltip
         const px = ((hs.pointer.x + 1) / 2) * innerWidth;
         const py = ((-hs.pointer.y + 1) / 2) * innerHeight;
-        document.getElementById("tt-title").textContent = d.title;
-        document.getElementById("tt-meta").textContent = d.connections + " conexões";
+        document.getElementById("tt-title").textContent = NODES[idx].titulo;
+        document.getElementById("tt-meta").textContent = nodeDegree[idx] + " conexões";
         document.getElementById("tooltip").style.left = px + "px";
         document.getElementById("tooltip").style.top = py + "px";
         document.getElementById("tooltip").classList.add("visible");
       } else {
         // Só limpa o hover se o mouse também não está sobre um nó
         // (para não conflitar quando ambos estão ativos)
-        if (!hoveredNode || !isMouseHovering()) {
+        if (hoveredNode === null || !isMouseHovering()) {
           hoveredNode = null;
           document.getElementById("tooltip").classList.remove("visible");
         }
@@ -52,7 +50,7 @@
     // ── Pinça → Clique ──────────────────────────────────────────────────────
     const justPinched = hs.pinching && !prevPinching;
     if (justPinched && pinchCooldown <= 0) {
-      if (hoveredNode) {
+      if (hoveredNode !== null) {
         openPanel(hoveredNode);
       } else {
         closePanel();
@@ -104,9 +102,7 @@
   // Verifica se o mouse (não as mãos) está sobre um nó — evita conflito de hover
   function isMouseHovering() {
     if (!mouse) return false;
-    raycaster.setFromCamera(mouse, camera);
-    const hits = raycaster.intersectObjects(nodesMesh.filter((m) => m.visible));
-    return hits.length > 0;
+    return pickNode(mouse) !== null;
   }
 
   tickHandInput();

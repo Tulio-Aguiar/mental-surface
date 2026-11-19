@@ -686,3 +686,18 @@ body {
     transform: scale(1.2);
   }
 }
+
+/* Busca textual (servidor local) */
+#busca-box { position: absolute; top: 5.2rem; left: 50%; transform: translateX(-50%); width: 26rem; max-width: 90vw; pointer-events: auto; font-family: "Inconsolata", monospace; font-size: 0.65rem; color: var(--text); }
+#busca-box .busca-linha { display: flex; gap: 0.3rem; margin-bottom: 0.3rem; }
+#busca-box input, #busca-box select { background: var(--surface); border: 1px solid var(--rim); color: var(--text); font: inherit; padding: 0.35rem 0.5rem; min-width: 0; flex: 1; }
+#busca-box input:focus, #busca-box select:focus { border-color: var(--accent); outline: none; }
+#busca-lista { max-height: 50vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--rim); display: none; }
+#busca-lista.on { display: block; }
+.busca-item { padding: 0.5rem 0.7rem; border-bottom: 1px solid var(--rim); cursor: pointer; }
+.busca-item:hover { background: rgba(255,255,255,0.05); }
+.busca-item.sem-no { cursor: default; opacity: 0.7; }
+.busca-meta { color: var(--text-dim); font-size: 0.58rem; margin: 0.15rem 0; }
+.busca-trecho { color: var(--text-dim); line-height: 1.4; }
+.busca-trecho mark { background: none; color: var(--accent); font-weight: bold; }
+.busca-msg { padding: 0.5rem 0.7rem; color: var(--text-dim); }
