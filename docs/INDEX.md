@@ -52,7 +52,7 @@ Fora do Git, salvo indicação. Contagem em 2026-11-25.
 | [README.md](../README.md) | Uso do pipeline e ambiente de referência | alinhado ao commit de 2026-11-19; o servidor descrito ali diverge de `servir.py`, ver DIV-004 |
 | [AUDITORIA.md](../AUDITORIA.md) | Auditoria somente leitura de 2026-11-19 | anterior à limpeza do mesmo dia |
 | [docs/limpeza_2026-11-19.md](limpeza_2026-11-19.md) | O que foi movido e a ingestão ChatGPT desse dia | 2026-11-19, versionado |
-| [docs/instruçõesDeUso.md](instruçõesDeUso.md) | Guia de instalação até o mapa | 2026-11-20; caminho de pasta diverge do disco, ver DIV-005 |
+| [docs/instruçõesDeUso.md](instruçõesDeUso.md) | Guia de instalação até o mapa | 2026-11-20; caminhos relativos à raiz desde 2026-11-25, DIV-005 |
 | [docs/hand-controls.md](hand-controls.md) | Controle por mãos | — |
 | [docs/Relatório de Construção Mental Surface.md](<Relatório de Construção Mental Surface.md>) | Relatório técnico, versão 1.0 | 2026-04-11; diverge do estado atual, ver DIV-001 a DIV-003 |
 | [docs/LeituraDeDocumentosParaConstruçãoDoProjeto.md](LeituraDeDocumentosParaConstruçãoDoProjeto.md) | Transcrição de construção | — |
@@ -70,6 +70,7 @@ Fora do Git, salvo indicação. Contagem em 2026-11-25.
 | [docs/CHANGELOG.md](CHANGELOG.md) | Eventos de dados |
 | [docs/DIVERGENCIAS.md](DIVERGENCIAS.md) | Conflitos abertos e resolvidos |
 | [docs/adr/ADR-001-governanca-documental.md](adr/ADR-001-governanca-documental.md) | ADR da camada, status proposto |
+| [docs/diretriz-v2.0.md](diretriz-v2.0.md) | Cópia literal da Diretriz de Projeto v2.0, fonte citável das divergências |
 
 ## Fora do repositório
 

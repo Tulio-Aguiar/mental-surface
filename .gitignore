@@ -33,6 +33,7 @@ docs/*
 !docs/INDEX.md
 !docs/CHANGELOG.md
 !docs/DIVERGENCIAS.md
+!docs/diretriz-v2.0.md
 !docs/adr/
 !docs/adr/**
 pipeline/seeds_config.json
