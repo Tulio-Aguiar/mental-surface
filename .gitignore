@@ -29,6 +29,12 @@ viz/data/renomeacoes.json
 # fora da lista de publicacao
 docs/*
 !docs/limpeza_*.md
+!docs/README.md
+!docs/INDEX.md
+!docs/CHANGELOG.md
+!docs/DIVERGENCIAS.md
+!docs/adr/
+!docs/adr/**
 pipeline/seeds_config.json
 seeds_config.json
 

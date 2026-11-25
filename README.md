@@ -2,6 +2,8 @@
 
 Transforma corpus de texto em superfícies 3D no navegador.
 
+Regras para agentes: [AGENTS.md](AGENTS.md). Mapa de código, dados e documentos, histórico de dados e divergências: [docs/README.md](docs/README.md).
+
 ```
 corpus/<corpo>/*.md            texto de origem (não versionado)
 exports/                       exports brutos do Claude/ChatGPT (não versionado)
