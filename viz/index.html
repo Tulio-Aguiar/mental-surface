@@ -54,7 +54,7 @@
         <div class="hud-title-sub" id="hud-corpus-name">—</div>
       </div>
 
-      <div class="hud-search">
+      <div class="hud-search" data-busca-ui>
         <input
           class="search-input"
           id="search-input"
@@ -67,21 +67,26 @@
         <button class="search-clear" id="search-clear">✕</button>
       </div>
 
-      <div id="busca-box">
+      <div id="busca-box" data-busca-ui>
         <div class="busca-linha">
           <input id="busca-q" type="text" placeholder="busca textual (ENTER)..." spellcheck="false" autocomplete="off" />
         </div>
-        <div class="busca-linha">
-          <select id="busca-corpo">
-            <option value="">todos os corpos</option>
-            <option value="personal_brain">personal</option>
-            <option value="brain_with_claude">claude</option>
-            <option value="brain_with_others">others</option>
-          </select>
-          <input id="busca-de" type="text" placeholder="de AAAA-MM" />
-          <input id="busca-ate" type="text" placeholder="até AAAA-MM" />
+        <div id="busca-painel">
+          <div class="busca-linha" id="busca-filtros">
+            <select id="busca-corpo">
+              <option value="">todos os corpos</option>
+              <option value="personal_brain">personal</option>
+              <option value="brain_with_claude">claude</option>
+              <option value="brain_with_others">others</option>
+            </select>
+            <input id="busca-de" type="text" placeholder="de AAAA-MM" />
+            <input id="busca-ate" type="text" placeholder="até AAAA-MM" />
+          </div>
+          <div id="busca-resultados">
+            <button type="button" id="busca-fechar" class="busca-fechar" aria-label="Fechar resultados">✕</button>
+            <div id="busca-lista"></div>
+          </div>
         </div>
-        <div id="busca-lista"></div>
       </div>
 
       <div class="hud-topology">

@@ -19,6 +19,14 @@ Conversa utilitária permanece no corpus. Ruído de pares se trata em `pipeline/
 
 Nomes de arquivo do corpus ficam como estão, inclusive mojibake. `seeds_config.json` e o campo `arquivo` dos nós dependem desses nomes.
 
+## Escrita no corpus
+
+A única via autorizada de escrita em `corpus/` é `pipeline/ingerir_export.py`: ingestão por uuid. A versão anterior de uma conversa atualizada fica em `_historico/`. Qualquer outra escrita em `corpus/` exige autorização de Túlio na conversa atual.
+
+## Idempotência
+
+A ingestão é idempotente. O uuid identifica a conversa, o nome do arquivo é cunhado uma vez e não muda, e nada é apagado. Rodar de novo o mesmo export não duplica o que já está igual. O comportamento vigente está no cabeçalho de `pipeline/ingerir_export.py`; conferir esse arquivo antes de afirmar o contrário.
+
 ## Privacidade
 
 `corpus/`, `exports/`, `viz/data/<corpo>/`, `viz/data/busca.sqlite` e `rascunhos/` estão fora do Git. São dados pessoais.
@@ -40,6 +48,12 @@ Referência vigente, registrada no [README.md](README.md) em 2026-11-19:
 
 O escrutínio qualitativo usa a skill `.cursor/skills/escrutinio-mental/`. Antes de um lote, leia `references/PARAMETROS.md`. O progresso se acrescenta ao fim de `references/PROGRESSO.md`. A retomada está em `RETOMAR.md`. A skill está fora do Git (`.cursor/` ignorado).
 
+## Ambiente
+
+Windows com Git Bash. O interpretador é `py -3.12`. Na raiz do repositório, o venv se ativa com `source venv/Scripts/activate`. A saída do console usa `PYTHONIOENCODING=utf-8`.
+
+O comando vigente do servidor da visualização se confere no [README.md](README.md) e em `pipeline/servir.py`. Em 2026-11-25 os dois não coincidem: o README manda `cd viz && python -m http.server 8000`; `servir.py` serve `viz/` só em `127.0.0.1`, com `python pipeline/servir.py` e porta 8000. A divergência está em DIV-004. O agente não escolhe um dos dois.
+
 ## O que registrar
 
 O Git cobre o código. O [docs/CHANGELOG.md](docs/CHANGELOG.md) cobre o que o Git não alcança: ingestão, regeneração de `viz/data`, mudança de parâmetro e mudança de modelo.
@@ -47,6 +61,18 @@ O Git cobre o código. O [docs/CHANGELOG.md](docs/CHANGELOG.md) cobre o que o Gi
 Conflito entre fontes, ou entre um documento e o estado do disco, vai para [docs/DIVERGENCIAS.md](docs/DIVERGENCIAS.md) com estado `aberta`. O agente não escolhe o vencedor. ID de divergência é permanente.
 
 O [docs/INDEX.md](docs/INDEX.md) mapeia código, dados e documentos de projeto. Não descreve documentos do corpus e não atribui tema, gênero ou categoria a uma conversa.
+
+## Modo de trabalho
+
+Investigar o estado dos arquivos antes de decidir. Dialogar com Túlio antes de implementar. A alteração é cirúrgica: indicar o arquivo e as linhas. Calibração que valha para sessões futuras entra no [docs/CHANGELOG.md](docs/CHANGELOG.md) ou no lugar já previsto na seção Calibração.
+
+## Rigor factual
+
+Distinguir fato, relato, hipótese, decisão e plano. Fato e relato levam fonte e data. Sem dado, escrever "não verificado". Hipótese não se apresenta como fato.
+
+## Texto autoral
+
+Texto de Túlio não é reescrito. Documentação técnica nova deste repositório fica em português do Brasil, em registro objetivo.
 
 ## Memória externa
 
@@ -56,7 +82,7 @@ A memória pessoal fica na pasta irmã, fora deste repositório:
 
 A governança dela é própria: `../claude-memory-2026-11-23/AGENTS.md` e `../claude-memory-2026-11-23/aruanda-memory/`.
 
-Um agente aberto só em `Mental Surface/` não enxerga essa pasta. A leitura por caminho relativo depende de Túlio abrir as duas raízes ou autorizar o caminho nesta conversa. O nome `claude-memory-2026-11-23` aguarda decisão de Túlio (ADR-001, ação 5). Se o nome mudar, esta seção e o CHANGELOG mudam juntos.
+Um agente aberto só em `Mental Surface/` não enxerga essa pasta. Arquivos de `../claude-memory-2026-11-23/` não são copiados para `corpus/` nem para `exports/`. A leitura por caminho relativo depende de Túlio abrir as duas raízes ou autorizar o caminho nesta conversa. O nome `claude-memory-2026-11-23` aguarda decisão de Túlio (ADR-001, ação 5). Se o nome mudar, esta seção e o CHANGELOG mudam juntos.
 
 ## Ordem de leitura
 

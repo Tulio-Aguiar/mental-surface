@@ -5,7 +5,7 @@ Mental Surface é um sistema pessoal de cartografia do pensamento. O objetivo é
 
 O projeto parte de uma premissa simples: o pensamento tem geometria. Essa geometria existe antes de qualquer organização consciente. Mental Surface a torna visível — em duas superfícies separadas, cada uma com sua própria textura e arquitetura interna.
 
----
+-----
 
 OS DOIS CORPOS
 
@@ -17,7 +17,7 @@ Conversas selecionadas com Claude, escolhidas por relevância e densidade intele
 
 A separação preserva a natureza distinta de cada material e permite comparação entre as duas superfícies: quais ideias aparecem nos dois corpos, quais existem apenas num deles, onde as geometrias convergem e onde divergem.
 
----
+-----
 
 OS DOIS CORPOS
 
@@ -29,7 +29,7 @@ Conversas selecionadas com Claude, escolhidas por relevância e densidade intele
 
 A separação preserva a natureza distinta de cada material e permite comparação entre as duas superfícies: quais ideias aparecem nos dois corpos, quais existem apenas num deles, onde as geometrias convergem e onde divergem.
 
----
+-----
 
 CORPUS DE ORIGEM
 
@@ -44,7 +44,7 @@ Brain with Claude — uma fonte:
 
 Todo o corpus é unificado por corpo antes de qualquer processamento. Nenhum material é editado ou curado semanticamente antes da pipeline — a geometria resultante deve refletir o pensamento como foi produzido.
 
----
+-----
 
 PIPELINE TÉCNICA
 (aplicada independentemente a cada corpo)
@@ -59,7 +59,7 @@ PIPELINE TÉCNICA
 
 05 — Interação: navegação por mouse e trackpad na versão base. Camada opcional de rastreamento de mãos via MediaPipe no browser como extensão futura.
 
----
+-----
 
 INTERFACE DE ACESSO
 
@@ -70,7 +70,7 @@ Uma tela de entrada unifica os dois corpos sob o nome Mental Surface. Dois acess
 
 Cada acesso abre a visualização 3D do corpo correspondente, com alternância entre as três topologias disponível dentro de cada superfície.
 
----
+-----
 
 PRINCÍPIOS DE DESIGN
 
@@ -80,7 +80,7 @@ PRINCÍPIOS DE DESIGN
 — O projeto é incremental: o corpus cresce com o tempo, e a geometria é regenerada periodicamente para incorporar novas notas e conversas.
 — Os dois corpos permanecem separados e nunca são mesclados num único espaço vetorial.
 
----
+-----
 
 ESTADO ATUAL
 Projeto em fase de definição de arquitetura. Próximo passo imediato: extração e limpeza do export do WhatsApp, seguida de unificação do Personal Brain em pasta local.

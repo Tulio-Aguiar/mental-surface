@@ -63,11 +63,47 @@
     lista.classList.add("on");
   }
 
-  for (const id of ["busca-q", "busca-de", "busca-ate"])
-    $(id).addEventListener("keydown", (e) => {
-      e.stopPropagation();
-      if (e.key === "Enter") buscar();
-      if (e.key === "Escape") lista.classList.remove("on");
-    });
+  const painel = $("busca-painel");
+  const caixa = $("busca-box");
+
+  function ocultarPainel() {
+    painel.classList.add("oculto");
+  }
+
+  function mostrarPainel() {
+    painel.classList.remove("oculto");
+  }
+
+  $("busca-fechar").addEventListener("click", (e) => {
+    e.stopPropagation();
+    ocultarPainel();
+    $("busca-q").focus();
+  });
+
+  $("busca-q").addEventListener("input", mostrarPainel);
+
+  caixa.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "Escape") {
+      e.preventDefault();
+      const focoNoPainel = painel.contains(e.target);
+      ocultarPainel();
+      if (focoNoPainel) $("busca-q").focus();
+      return;
+    }
+    if (e.key === "Enter" && e.target.matches("#busca-q, #busca-de, #busca-ate")) {
+      mostrarPainel();
+      buscar();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || painel.classList.contains("oculto")) return;
+    if (!$("hud").classList.contains("visible")) return;
+    if (caixa.contains(e.target)) return;
+    e.preventDefault();
+    ocultarPainel();
+  });
+
   $("busca-corpo").addEventListener("change", buscar);
 })();

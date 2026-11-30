@@ -687,17 +687,138 @@ body {
   }
 }
 
-/* Busca textual (servidor local) */
-#busca-box { position: absolute; top: 5.2rem; left: 50%; transform: translateX(-50%); width: 26rem; max-width: 90vw; pointer-events: auto; font-family: "Inconsolata", monospace; font-size: 0.65rem; color: var(--text); }
-#busca-box .busca-linha { display: flex; gap: 0.3rem; margin-bottom: 0.3rem; }
-#busca-box input, #busca-box select { background: var(--surface); border: 1px solid var(--rim); color: var(--text); font: inherit; padding: 0.35rem 0.5rem; min-width: 0; flex: 1; }
-#busca-box input:focus, #busca-box select:focus { border-color: var(--accent); outline: none; }
-#busca-lista { max-height: 50vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--rim); display: none; }
-#busca-lista.on { display: block; }
-.busca-item { padding: 0.5rem 0.7rem; border-bottom: 1px solid var(--rim); cursor: pointer; }
-.busca-item:hover { background: rgba(255,255,255,0.05); }
-.busca-item.sem-no { cursor: default; opacity: 0.7; }
-.busca-meta { color: var(--text-dim); font-size: 0.58rem; margin: 0.15rem 0; }
-.busca-trecho { color: var(--text-dim); line-height: 1.4; }
-.busca-trecho mark { background: none; color: var(--accent); font-weight: bold; }
-.busca-msg { padding: 0.5rem 0.7rem; color: var(--text-dim); }
+/* Busca textual (servidor local): canto superior direito, sob a topologia */
+#busca-box {
+  --busca-top: 4.9rem;
+  --busca-margem: 6rem;
+  position: absolute;
+  top: var(--busca-top);
+  right: 3rem;
+  width: clamp(380px, 28vw, 420px);
+  max-width: calc(100vw - 6rem);
+  max-height: calc(100vh - var(--busca-top) - var(--busca-margem));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  pointer-events: auto;
+  font-family: "Inconsolata", monospace;
+  font-size: 0.65rem;
+  color: var(--text);
+}
+#busca-painel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+#busca-painel.oculto {
+  display: none;
+}
+#busca-box .busca-linha {
+  display: flex;
+  gap: 0.3rem;
+  margin-bottom: 0.3rem;
+  flex-shrink: 0;
+}
+#busca-box input,
+#busca-box select {
+  background: var(--surface);
+  border: 1px solid var(--rim);
+  color: var(--text);
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+  min-width: 0;
+  flex: 1;
+}
+#busca-box input:focus,
+#busca-box select:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+#busca-resultados {
+  display: none;
+  position: relative;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+#busca-painel:has(#busca-lista.on) #busca-resultados {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+}
+#busca-lista {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+  border: 1px solid var(--rim);
+  display: none;
+}
+#busca-lista.on {
+  display: block;
+}
+.busca-fechar {
+  position: absolute;
+  top: 0.28rem;
+  right: 0.28rem;
+  z-index: 2;
+  width: 1.7rem;
+  height: 1.7rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--rim);
+  color: var(--text-dim);
+  font-family: "Inconsolata", monospace;
+  font-size: 0.75rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.busca-fechar:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.busca-fechar:focus,
+.busca-fechar:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.busca-item {
+  padding: 0.5rem 2.15rem 0.5rem 0.7rem;
+  border-bottom: 1px solid var(--rim);
+  cursor: pointer;
+}
+.busca-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.busca-item.sem-no {
+  cursor: default;
+  opacity: 0.7;
+}
+.busca-tit {
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+.busca-meta {
+  color: var(--text-dim);
+  font-size: 0.71rem;
+  line-height: 1.45;
+  margin: 0.2rem 0;
+}
+.busca-trecho {
+  color: var(--text-dim);
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+.busca-trecho mark {
+  background: none;
+  color: var(--accent);
+  font-weight: bold;
+}
+.busca-msg {
+  padding: 0.5rem 2.15rem 0.5rem 0.7rem;
+  color: var(--text-dim);
+}

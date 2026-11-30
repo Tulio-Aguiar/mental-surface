@@ -70,6 +70,7 @@ Fora do Git, salvo indicação. Contagem em 2026-11-25.
 | [docs/CHANGELOG.md](CHANGELOG.md) | Eventos de dados |
 | [docs/DIVERGENCIAS.md](DIVERGENCIAS.md) | Conflitos abertos e resolvidos |
 | [docs/adr/ADR-001-governanca-documental.md](adr/ADR-001-governanca-documental.md) | ADR da camada, status proposto |
+| [docs/adr/ADR-002-busca-conversas-pontuais.md](adr/ADR-002-busca-conversas-pontuais.md) | ADR da busca de conversas e trechos, status proposto |
 | [docs/diretriz-v2.0.md](diretriz-v2.0.md) | Cópia literal da Diretriz de Projeto v2.0, fonte citável das divergências |
 
 ## Fora do repositório

@@ -4,13 +4,17 @@ Identidade da conversa = uuid. O nome do arquivo é cunhado uma vez
 (AAAA-MM-DD_uuid8_slug.md) e nunca mais muda. Nada é apagado.
 
 Ações por conversa do export:
-  uuid conhecido, updated igual   -> igual (nada a fazer)
-  uuid conhecido, updated maior   -> atualizar (versão anterior vai para _historico/)
-  sem uuid, legado casado         -> migrar (arquivo legado é renomeado; cópia do legado em _historico/)
+  uuid conhecido, updated igual ou mais antigo (segundos) -> igual (nada a fazer)
+  uuid conhecido, updated mais novo e corpo não menor     -> atualizar (versão anterior vai para _historico/)
+  uuid conhecido, updated mais novo e corpo menor         -> suspeito (não escreve)
+  uuid conhecido, export sem conteúdo montável            -> protegido (não escreve, não move)
+  sem uuid, legado casado         -> migrar (arquivo legado é movido para _historico/)
     (a) sufixo _xxxxxxxx do nome do legado == 8 primeiros caracteres do uuid; senão
     (b) corpo idêntico (hash normalizado)
   demais                          -> novo
   uuid no corpus, ausente do export -> ausente (permanece; status no índice)
+
+updated_at é comparado como datetime, truncado em segundos. Ausência de --gravar é a simulação.
 
 O "corpo idêntico" ignora espaços, marcadores de turno ("## User", "## Assistant",
 "**Túlio**", "**Claude**", "**ChatGPT**") e linhas "---".
@@ -40,6 +44,7 @@ import re
 import shutil
 import sys
 import unicodedata
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -104,6 +109,35 @@ def iso(ts):
         return datetime.fromtimestamp(float(ts), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     except (TypeError, ValueError, OSError):
         return ""
+
+
+def instante_seg(valor):
+    """Instante UTC sem fração de segundo. None se o carimbo não for ISO."""
+    if not isinstance(valor, str) or not valor.strip():
+        return None
+    try:
+        dt = datetime.fromisoformat(valor.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc).replace(microsecond=0)
+
+
+def mais_novo(export_upd, corpus_upd):
+    """True só quando o export é estritamente posterior, truncado em segundos."""
+    novo, velho = instante_seg(export_upd), instante_seg(corpus_upd)
+    return bool(novo and velho and novo > velho)
+
+
+ROTULOS = {
+    "novo": "novos",
+    "atualizar": "atualizados",
+    "igual": "intactos",
+    "protegido": "protegidos",
+    "suspeito": "suspeitos",
+}
+CATEGORIAS = ("novos", "atualizados", "intactos", "ausentes_do_export", "protegidos", "suspeitos", "ignorados")
 
 
 # ── Adaptadores: export -> lista de conversas -> registro ────────
@@ -294,14 +328,28 @@ def planejar(ad, conversas, por_uuid, legados):
     acoes, nomes, ignoradas = [], set(), 0
     por_sufixo = {sufixo(f): (h, f) for h, fs in legados.items() for f in fs if sufixo(f)}
     for c in conversas:
+        uuid = c.get("uuid") or c.get("id") or c.get("conversation_id")
         r = ad.montar(c)
         if not r:
             ignoradas += 1
+            if uuid and uuid in por_uuid:
+                atual, upd = por_uuid[uuid]
+                titulo = (c.get("name") or c.get("title") or "").strip()
+                titulo = titulo or campo(frontmatter(ler(ad, atual)), "title") or atual
+                acoes.append(("protegido", {
+                    "uuid": uuid, "titulo": titulo, "updated": "", "antigo_upd": upd, "conteudo": "",
+                }, atual, atual))
             continue
         if r["uuid"] in por_uuid:
             atual, upd = por_uuid[r["uuid"]]
             r["antigo_upd"] = upd
-            acoes.append(("igual" if upd >= r["updated"] else "atualizar", r, atual, atual))
+            if not mais_novo(r["updated"], upd):
+                acao = "igual"
+            elif len(r["conteudo"]) < len(corpo_de(ler(ad, atual))):
+                acao = "suspeito"
+            else:
+                acao = "atualizar"
+            acoes.append((acao, r, atual, atual))
             continue
         h = sha(r["conteudo"])
         par =por_sufixo.pop(r["uuid"][:8], None)
@@ -325,18 +373,18 @@ def gravar(ad, acoes):
     os.makedirs(ad.historico, exist_ok=True)
     mapa = []
     for acao, r, antigo, nome in acoes:
+        if acao in ("igual", "protegido", "suspeito"):
+            continue
         if acao == "atualizar":
             versao = r["antigo_upd"].replace(":", "-") or "sem-data"
             shutil.move(ad.pasta / antigo, ad.historico / f"{antigo[:-3]}__{versao}.md")
         elif acao == "migrar":
-            shutil.copy2(ad.pasta / antigo, ad.historico / f"{antigo[:-3]}__legado.md")
             legado = (ad.pasta / antigo).read_bytes()
+            shutil.move(ad.pasta / antigo, ad.historico / f"{antigo[:-3]}__legado.md")
             (ad.pasta / nome).write_bytes(texto_migrado(ad, r, legado))
-            (ad.pasta / antigo).unlink()  # o legado já está em _historico/ e no novo arquivo
             mapa.append((antigo, nome))
             continue
-        if acao != "igual":
-            escrever(ad, r, nome)
+        escrever(ad, r, nome)
     if mapa:
         novo = not ad.renomeacao.exists()
         with open(ad.renomeacao, "a", encoding="utf-8-sig", newline="") as f:
@@ -371,7 +419,8 @@ def remapear_nodes(mapa, cores_path):
                 json.dump(nos, f, ensure_ascii=False, indent=2)
             print(f"  nodes.json atualizado: {p} ({mudou} ajustes)")
 
-def escrever_indice(ad, uuids_export):
+def escrever_indice(ad, uuids_export, protegidos=()):
+    protegidos = set(protegidos)
     linhas = []
     for f in sorted(os.listdir(ad.pasta)):
         if not f.endswith(".md"):
@@ -379,7 +428,14 @@ def escrever_indice(ad, uuids_export):
         txt = ler(ad, f)
         fm = frontmatter(txt)
         u = campo(fm, "uuid")
-        status = "legado" if not u else ("ativo" if u in uuids_export else "ausente")
+        if not u:
+            status = "legado"
+        elif u in protegidos:
+            status = "protegido"
+        elif u in uuids_export:
+            status = "ativo"
+        else:
+            status = "ausente"
         linhas.append([u, f, campo(fm, "title"), campo(fm, "date"),
                        campo(fm, "updated"), len(txt), status])
     with open(ad.indice, "w", encoding="utf-8-sig", newline="") as f:
@@ -436,45 +492,98 @@ def reescrever_seeds(afetados):
     print(f"  seeds_config.json: {len(afetados)} prefixo(s) reescrito(s); backup em {bak}")
 
 
-# ── Execução ─────────────────────────────────────────────────────
-if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    if "--cores" in sys.argv:
-        args = [a for a in args if a != sys.argv[sys.argv.index("--cores") + 1]]
-    if len(args) < 2 or args[0] not in ADAPTADORES or not all(os.path.exists(a) for a in args[1:]):
-        sys.exit(__doc__)
-    ad = ADAPTADORES[args[0]]
-    efetivar = "--gravar" in sys.argv
-    cores = sys.argv[sys.argv.index("--cores") + 1] if "--cores" in sys.argv else None
+# ── Backup, contagem e log ───────────────────────────────────────
+def contar_md(pasta):
+    """Arquivos .md no primeiro nível. _historico/ fica de fora."""
+    return sum(1 for p in Path(pasta).glob("*.md") if p.is_file())
 
-    conversas = ad.carregar(args[1:])
-    uuids_export = {u for u in (c.get("uuid") or c.get("id") or c.get("conversation_id") for c in conversas) if u}
 
-    por_uuid, legados = indexar(ad)
-    acoes, ignoradas = planejar(ad, conversas, por_uuid, legados)
+def fazer_backup(ad):
+    """Zip de brain_with_claude/ (com _historico/) e do índice. Falha aborta, sem escrita."""
+    pasta_backup = CORPUS.parent / "backups"
+    pasta_backup.mkdir(parents=True, exist_ok=True)
+    destino = pasta_backup / f"brain_with_claude_{datetime.now().strftime('%Y%m%d_%H%M%S')}.zip"
+    try:
+        with zipfile.ZipFile(destino, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for caminho in sorted(ad.pasta.rglob("*")):
+                if caminho.is_file():
+                    zf.write(caminho, Path(ad.corpo) / caminho.relative_to(ad.pasta))
+            if ad.indice.exists():
+                zf.write(ad.indice, ad.indice.name)
+        if not destino.is_file() or destino.stat().st_size <= 22:
+            raise OSError(f"zip vazio ou ausente: {destino}")
+    except Exception as exc:
+        sys.exit(f"Backup falhou; nenhuma escrita foi feita: {exc}")
+    return destino
 
-    cont = {}
-    for a in acoes:
-        cont[a[0]] = cont.get(a[0], 0) + 1
-    ausentes = [u for u in por_uuid if u not in uuids_export]
-    sem_par = [f for lst in legados.values() for f in lst]
 
+def contagens_de(acoes, ignoradas, ausentes):
+    cont = {k: 0 for k in CATEGORIAS}
+    cont["ignorados"] = ignoradas
+    cont["ausentes_do_export"] = len(ausentes)
+    for acao, *_resto in acoes:
+        chave = ROTULOS.get(acao)
+        if chave:
+            cont[chave] += 1
+    return cont
+
+
+def registrar_ingestao(ad, origem, cont):
+    caminho = CORPUS.parent / "docs" / "CHANGELOG.md"
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    quando = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
+    nums = ", ".join(f"{k}={cont[k]}" for k in CATEGORIAS)
+    entrada = (
+        f"## {quando} — Ingestão {ad.nome}\n\n"
+        f"- Fonte: `{origem}`\n"
+        f"- Tipo: ingestão\n"
+        f"- Descrição: contagens por categoria: {nums}.\n\n"
+    )
+    texto = caminho.read_text(encoding="utf-8") if caminho.exists() else "# Changelog de dados — Mental Surface\n\n---\n\n"
+    marca = "---\n\n"
+    texto = texto.replace(marca, marca + entrada, 1) if marca in texto else texto.rstrip() + "\n\n" + entrada
+    caminho.write_text(texto, encoding="utf-8")
+
+
+def relatar(ad, conversas, acoes, cont, ausentes, sem_par, efetivar):
     print(f"── {'GRAVAÇÃO' if efetivar else 'SIMULAÇÃO'} [{ad.nome}] ── {len(conversas)} conversas no export")
-    for k in ("novo", "migrar", "atualizar", "igual"):
-        print(f"  {k:10}: {cont.get(k, 0)}")
+    for k in CATEGORIAS:
+        print(f"  {k}: {cont[k]}")
+    migrar_n = sum(1 for a in acoes if a[0] == "migrar")
+    print(f"  migrar: {migrar_n}")
     vias = {v: sum(1 for a in acoes if a[0] == "migrar" and a[1].get("via") == v) for v in ("sufixo", "hash")}
     print(f"    migrar por sufixo: {vias['sufixo']} | por hash: {vias['hash']}")
-    print(f"  ignoradas (<{TAMANHO_MINIMO} chars ou sem id): {ignoradas}")
-    print(f"  ausentes do export (mantidas)  : {len(ausentes)}")
     print(f"  legados sem correspondência    : {len(sem_par)}")
     for f in sem_par[:10]:
         print(f"      {f}")
-    for acao, _, antigo, nome in [a for a in acoes if a[0] in ("migrar", "atualizar")][:5]:
-        print(f"  ex. {acao}: {antigo}  ->  {nome}")
+    for acao, r, antigo, _nome in acoes:
+        if acao == "protegido":
+            print(f"  protegido: {r['uuid'][:8]} | {r['titulo']}")
+        elif acao == "suspeito":
+            atual_chars = len(corpo_de(ler(ad, antigo)))
+            print(f"  suspeito: {r['uuid'][:8]} | {r['titulo']} | antigo={atual_chars} novo={len(r['conteudo'])}")
+        elif acao == "atualizar":
+            print(f"  atualizado: {r['uuid'][:8]} | {r['titulo']} | {r.get('antigo_upd')} -> {r['updated']}")
+    escritas = {r["uuid"] for acao, r, _, _ in acoes if acao in ("novo", "atualizar", "migrar")}
+    movimentos = {r["uuid"] for acao, r, _, _ in acoes if acao in ("atualizar", "migrar")}
+    bloqueados = {r["uuid"] for acao, r, _, _ in acoes if acao in ("protegido", "suspeito")}
+    print(f"  intersecao_escrita: {len(bloqueados & escritas)}")
+    print(f"  intersecao_movimento: {len(bloqueados & movimentos)}")
+    print(f"  ausentes_listados: {len(ausentes)}")
+
+
+def executar(ad, caminhos, efetivar, cores=None):
+    conversas = ad.carregar(caminhos)
+    uuids_export = {u for u in (c.get("uuid") or c.get("id") or c.get("conversation_id") for c in conversas) if u}
+    por_uuid, legados = indexar(ad)
+    acoes, ignoradas = planejar(ad, conversas, por_uuid, legados)
+    ausentes = [u for u in por_uuid if u not in uuids_export]
+    sem_par = [f for lst in legados.values() for f in lst]
+    cont = contagens_de(acoes, ignoradas, ausentes)
+    relatar(ad, conversas, acoes, cont, ausentes, sem_par, efetivar)
 
     migrar = [(r, antigo) for acao, r, antigo, _ in acoes if acao == "migrar"]
-    if migrar:  # prova (sem gravar): o arquivo migrado preserva o corpo legado
+    if migrar:
         bytes_ok = hash_ok = 0
         for r, antigo in migrar:
             legado = (ad.pasta / antigo).read_bytes()
@@ -490,13 +599,44 @@ if __name__ == "__main__":
         for grupo, pref, antigo, novo in afetados:
             print(f"      [{grupo}] {pref!r}  ({antigo})  ->  {novo!r}")
 
-    if efetivar:
-        mapa = gravar(ad, acoes)
-        remapear_nodes(mapa, cores)
-        if ad.nome == "chatgpt":
-            reescrever_seeds(afetados)
-        n = escrever_indice(ad, uuids_export)
-        print(f"\n✓ {len(mapa)} arquivos migrados, índice com {n} linhas em {ad.indice}")
-        print(f"Próximo passo: py gerar_corpus.py {ad.corpo}  (e psi_connections)")
-    else:
+    if not efetivar:
         print("\nNada foi alterado. Use --gravar para efetivar.")
+        return cont
+
+    antes = contar_md(ad.pasta) if ad.nome == "claude" else None
+    backup = fazer_backup(ad) if ad.nome == "claude" else None
+    mapa = gravar(ad, acoes)
+    remapear_nodes(mapa, cores)
+    if ad.nome == "chatgpt":
+        reescrever_seeds(afetados)
+    protegidos = {r["uuid"] for acao, r, _, _ in acoes if acao == "protegido"}
+    n = escrever_indice(ad, uuids_export, protegidos)
+    if ad.nome == "claude":
+        depois = contar_md(ad.pasta)
+        if depois < antes:
+            print("\n" + "!" * 60)
+            print(f"ERRO  o corpus ficou menor ({depois} < {antes}). Nada foi restaurado.")
+            print(f"ERRO  backup: {backup}")
+            print("!" * 60)
+            sys.exit(1)
+        print(f"  md_antes: {antes}")
+        print(f"  md_depois: {depois}")
+        print(f"  backup: {backup}")
+    registrar_ingestao(ad, caminhos[0], cont)
+    print(f"\n✓ {len(mapa)} arquivos migrados, índice com {n} linhas em {ad.indice}")
+    print(f"Próximo passo: py gerar_corpus.py {ad.corpo}  (e psi_connections)")
+    return cont
+
+
+# ── Execução ─────────────────────────────────────────────────────
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if "--cores" in sys.argv:
+        args = [a for a in args if a != sys.argv[sys.argv.index("--cores") + 1]]
+    if len(args) < 2 or args[0] not in ADAPTADORES or not all(os.path.exists(a) for a in args[1:]):
+        sys.exit(__doc__)
+    ad = ADAPTADORES[args[0]]
+    efetivar = "--gravar" in sys.argv
+    cores = sys.argv[sys.argv.index("--cores") + 1] if "--cores" in sys.argv else None
+    executar(ad, args[1:], efetivar, cores)

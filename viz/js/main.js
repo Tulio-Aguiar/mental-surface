@@ -219,6 +219,31 @@ function updatePointScale() {
   }
 }
 
+function eventoNaInterfaceDeBusca(evento) {
+  const alvo = evento.target;
+  return alvo instanceof Element && Boolean(alvo.closest("[data-busca-ui]"));
+}
+
+function pixelsDaRoda(evento, lista) {
+  if (evento.deltaMode === WheelEvent.DOM_DELTA_LINE) return evento.deltaY * 16;
+  if (evento.deltaMode === WheelEvent.DOM_DELTA_PAGE) {
+    return evento.deltaY * lista.clientHeight;
+  }
+  return evento.deltaY;
+}
+
+function conterRodaDaBusca(evento) {
+  if (!eventoNaInterfaceDeBusca(evento)) return;
+  evento.stopPropagation();
+  const alvo = evento.target;
+  if (!(alvo instanceof Element) || alvo.closest("#busca-lista")) return;
+  if (!alvo.closest("#busca-box")) return;
+  const lista = document.getElementById("busca-lista");
+  if (!lista || !lista.classList.contains("on")) return;
+  evento.preventDefault();
+  lista.scrollTop += pixelsDaRoda(evento, lista);
+}
+
 function initThree() {
   scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0x080810, 0.016);
@@ -263,6 +288,7 @@ function initThree() {
     "wheel",
     (e) => {
       if (document.getElementById("panel").contains(e.target)) return;
+      if (eventoNaInterfaceDeBusca(e)) return;
       targetSpherical.radius = Math.max(
         4,
         Math.min(35, targetSpherical.radius + e.deltaY * 0.02),
@@ -270,6 +296,10 @@ function initThree() {
     },
     { passive: true },
   );
+
+  for (const el of document.querySelectorAll("[data-busca-ui]")) {
+    el.addEventListener("wheel", conterRodaDaBusca, { passive: false });
+  }
 }
 
 // ── Topology positions ────────────────────────────────────────────────────────
