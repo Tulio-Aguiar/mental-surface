@@ -6,6 +6,16 @@ As entradas anteriores a 2026-11-25 foram reconstituídas a partir de documentos
 
 ---
 
+## 2026-11-30 15:01 — Raiz do repositório movida de Mental Surface para Mentalist
+
+- Agente responsável: Claude (plano, conferências e relatório); Túlio executou os comandos no Git Bash
+- Fonte: pedido de Túlio nesta sessão (opção B: `Mentalist` como raiz, `Mental Surface/` como subpasta); saídas dos comandos coladas por Túlio
+- Tipo: mudança de estrutura do repositório
+- Descrição: até esta data a raiz do repositório era `Mental Surface/`, e o remoto `git@github.com:Tulio-Aguiar/mental-surface.git` tinha `docs/`, `pipeline/` e `viz/` na raiz. O `.git` foi movido para `Mentalist/`, que passa a ser a raiz, com `Mental Surface/` como subpasta. Sequência: backup do `.git` em `../mental-surface-git-backup` (fora do repositório); commit `dd4ecdf` com as modificações pendentes (8 arquivos, 447 inserções, 88 remoções); `mv "Mental Surface/.git" .git`; `git add -A`; commit `d13ae30` (42 arquivos, 382 inserções, tudo registrado como renomeação a 100%, exceto `.gitignore` a 94%; três arquivos novos: `.prettierignore`, `docs/adr/ADR-002-busca-conversas-pontuais.md` e `viz/css/_LogCss.md`); push de `f897a6d` para `d13ae30` em `main`, sem `--force`. O histórico anterior permanece consultável com `git log --follow`. Fora do versionamento: `venv/` e `corpus/` (regras já existentes), `backups/`, `tmp_conferencia/` e `tmp_teste/` (regras acrescentadas a `Mental Surface/.gitignore`) e `claude-memory-2026-11-23/` (`.git/info/exclude`, regra local, não versionada). `viz/data/` segue sem versionamento (`git ls-files viz/data` vazio, nenhum caminho dessa pasta no commit)
+- Dados afetados: nenhum. `corpus/`, `viz/data/` e `backups/` não foram alterados
+- Documentos afetados: [CHANGELOG.md](CHANGELOG.md), que passa de `docs/CHANGELOG.md` para `Mental Surface/docs/CHANGELOG.md` na raiz do repositório
+- Divergências identificadas: (1) o remoto continua com o nome `mental-surface`, embora a raiz agora seja `Mentalist`; renomear no GitHub é opcional e exige `git remote set-url origin` depois. (2) Caminhos citados em documentos e comandos como `docs/...` ou `pipeline/...` continuam válidos a partir de `Mental Surface/`, mas na raiz do repositório passam a ter o prefixo `Mental Surface/`; não foram revisados nesta entrega. (3) Confirmar no GitHub que o repositório é privado,
+
 ## 2026-11-30 14:46 — Cabeçalho Cache-Control nos arquivos estáticos do servidor local
 
 - Agente responsável: Claude (diagnóstico em modo leitura e proposta do diff); Túlio aplicou a edição em `pipeline/servir.py` e executou os comandos de verificação
