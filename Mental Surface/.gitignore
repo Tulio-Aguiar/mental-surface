@@ -40,3 +40,6 @@ pipeline/seeds_config.json
 seeds_config.json
 
 .cursor/
+backups/
+tmp_conferencia/
+tmp_teste/
