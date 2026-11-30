@@ -6,6 +6,50 @@ As entradas anteriores a 2026-11-25 foram reconstituídas a partir de documentos
 
 ---
 
+## 2026-11-30 14:46 — Cabeçalho Cache-Control nos arquivos estáticos do servidor local
+
+- Agente responsável: Claude (diagnóstico em modo leitura e proposta do diff); Túlio aplicou a edição em `pipeline/servir.py` e executou os comandos de verificação
+- Fonte: pedido de Túlio nesta sessão; saídas do curl, do Console do navegador e do terminal do servidor coladas por Túlio; `viz/data/psi_connections/` conferido em modo leitura
+- Tipo: mudança de código (servidor local)
+- Descrição: depois da regeneração de 2026-11-29 22:29, o PsiConnections abria em branco no painel de navegador do Cursor, com o contador em nós 1045 e arestas 295244. O `nodes.json` anterior (1045 nós) ficou guardado no cache HTTP do painel, e o `edges.json` novo (295.244 arestas, extremidades até o índice 1300) foi baixado. O `buildScene` falhava em `main.js:410` (`Cannot read properties of undefined (reading 'push')`) por aresta apontando para nó inexistente. Causa: `pipeline/servir.py` enviava `Cache-Control: no-store` só em `/api/*`; os arquivos estáticos saíam com `Last-Modified` e sem `Cache-Control`, o que permite ao navegador reutilizar a cópia por heurística. Correção: método `Handler.end_headers` que acrescenta `Cache-Control: no-cache` a toda resposta fora de `/api/`, obrigando a revalidação com `Last-Modified` (304 quando o arquivo não mudou). `viz/js/main.js` (linhas 68-69) permanece como estava. Verificação: `curl -sI` no `nodes.json` do psi mostra `Cache-Control: no-cache` e `Content-Length: 24929859`; validação dos JSON em disco com 1301 nós, 295244 arestas, 0 extremidades fora dos ids, 0 fora de 0..1300 e 0 nós sem x,y,z numéricos; Chrome mostra nós 1301, arestas 295244 e o mapa desenhado. No painel do Cursor, o cache anterior resistiu ao reload e ao "Clear site data"; foi sobrescrito com `fetch(..., {cache: 'reload'})` para `nodes.json` e `edges.json` no Console (1301 e 295244), e depois o mapa abriu.
+- Dados afetados: nenhum. Não houve regeneração nem escrita em `corpus/`, `viz/data/` ou `backups/`, e nenhum parâmetro (modelo, UMAP, limiar, k) foi alterado
+- Documentos afetados: [CHANGELOG.md](CHANGELOG.md)
+- Divergências identificadas: nenhuma nova. Observação de desempenho: com 295.244 arestas no modo `limiar`, o PsiConnections renderiza devagar, no Chrome e no Cursor. Opções só de desenho (opacidade, filtro de exibição por peso, agrupamento em um único objeto) ficam como proposta, sem decisão nem edição em `viz/js/*`.
+
+## 2026-11-29 22:29 — Regeneração do psi_connections após a ingestão Claude
+
+- Agente responsável: Claude (backup, conferência e relatório); Túlio executou os comandos no PowerShell
+- Fonte: pedido de Túlio nesta sessão; saídas dos três comandos coladas por Túlio; arquivos conferidos em modo leitura
+- Tipo: regeneração
+- Descrição: depois da ingestão de 21:28:14, `psi_connections` foi regenerado com `gerar_corpus.py psi_connections --modo limiar`, `identificar_pares.py` e de novo `gerar_corpus.py psi_connections --modo limiar`, a partir de `pipeline/` com o venv ativo. Modo `limiar` conforme decisão de Túlio; o disco já mostrava esse modo (peso mínimo 0,4500 e 181.178 arestas, igual ao número de pares com cosseno >= 0,45). Resultado: 1301 nós (1015 claude, 222 chatgpt, 64 personal_brain), 262 embeddings recalculados (256 novos e 6 atualizados) e 1039 reaproveitados, 295.244 arestas, 256 curadas. Os 1045 nós anteriores permanecem, com deslocamento médio de 0,19 e máximo de 0,59, e as cores intactas. `pares.json`: 256 pares genuínos, 0 penalizados, 7344 excluídos por título, idêntico ao anterior à rodada; os 512 endpoints são 456 personal_brain e 56 chatgpt, nenhum Claude. Decisão de Túlio: manter o filtro de fonte de `identificar_pares.py` como está, por ora. `brain_with_claude` não foi regenerado: 1015 nós, 0 arestas curadas, tanto antes quanto depois. `corpus/` não foi alterado.
+- Dados afetados: `viz/data/psi_connections/` (`nodes.json`, `edges.json`, `embeddings.npy`, `embeddings_cache.npz`, `pares.json`). Backup do estado anterior, com `manifest.sha256`, em `backups/antes_psi_20261129_212350/`
+- Documentos afetados: [CHANGELOG.md](CHANGELOG.md)
+- Divergências identificadas: (1) [instruçõesDeUso.md](instruçõesDeUso.md), seção 3, manda `gerar_corpus.py psi_connections` sem `--modo`, o que geraria arestas `knn`; o estado em disco é `limiar`. (2) `pipeline/identificar_pares.py`, linha 184, filtra `source` em `"brain_with_claude"`, mas os nós Claude têm `source = "claude"`; por isso nenhuma conversa Claude entra nos pares. Estado vigente por decisão de Túlio. (3) O `pares.json` guardado no backup de 2026-11-29 (data de modificação 13/09) difere do atual em 12 pares e 243 scores ajustados; a causa não foi verificada. Fichas em DIVERGENCIAS.md a abrir por Túlio ou por agente autorizado.
+
+## 2026-11-29 21:28:14 — Ingestão claude
+
+- Fonte: `exports/claude-2026-11-29.json`
+- Tipo: ingestão
+- Descrição: contagens por categoria: novos=256, atualizados=6, intactos=732, ausentes_do_export=0, protegidos=21, suspeitos=0, ignorados=589.
+
+## 2026-11-25 — ADR-002: busca de conversas e trechos pontuais
+
+- Agente responsável: Claude
+- Fonte: pedido de Túlio nesta sessão; estado da busca conferido em modo leitura (esquema e contagens de `viz/data/busca.sqlite`, sem leitura de trechos)
+- Tipo: governança
+- Descrição: criado o [ADR-002](adr/ADR-002-busca-conversas-pontuais.md), status proposto, com as opções FTS5 puro, FTS5 com vetorial e LanceDB, o plano de 30 consultas, o local dos bancos em `indice/` e as regras de escrita para o `AGENTS.md`. Nenhum código, banco ou parâmetro mudou.
+- Documentos afetados: [adr/ADR-002-busca-conversas-pontuais.md](adr/ADR-002-busca-conversas-pontuais.md), [INDEX.md](INDEX.md), [CHANGELOG.md](CHANGELOG.md)
+- Divergências identificadas: nenhuma nova
+
+## 2026-11-25 — Literalidade da cópia da Diretriz v2.0
+
+- Agente responsável: Cursor
+- Fonte: pedido de Túlio nesta sessão; SHA-256 conferido depois da edição
+- Tipo: governança
+- Descrição: os sete separadores de [diretriz-v2.0.md](diretriz-v2.0.md) (linhas 8, 20, 32, 47, 62, 73 e 83) voltaram de `---` para `-----`. Nenhuma outra linha desse arquivo foi alterada. Causa provável: formatação automática ao salvar. `.prettierignore` na raiz passa a excluir `docs/diretriz-v2.0.md`. O hash conferido é `48e24fa68944befc6761b91502570c9f5339f5c67032fe6720fa80d81e18c9f5`.
+- Documentos afetados: [diretriz-v2.0.md](diretriz-v2.0.md), [../.prettierignore](../.prettierignore), [CHANGELOG.md](CHANGELOG.md)
+- Divergências identificadas: nenhuma nova
+
 ## 2026-11-25 — Divergências da Diretriz v2.0
 
 - Agente responsável: Cursor
