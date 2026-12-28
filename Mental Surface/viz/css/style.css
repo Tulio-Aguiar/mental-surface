@@ -466,6 +466,25 @@ body {
   margin-top: 0.5rem;
 }
 
+.panel-explorar {
+  display: inline-block;
+  margin-top: 1.1rem;
+  padding: 0.5rem 1.1rem;
+  border: 1px solid var(--accent-dim);
+  color: var(--accent);
+  font-family: "Inconsolata", monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+.panel-explorar:hover {
+  background: var(--accent-ghost);
+}
+.panel-explorar[hidden] {
+  display: none;
+}
+
 .panel-colors {
   display: flex;
   align-items: center;

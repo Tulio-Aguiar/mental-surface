@@ -12,7 +12,10 @@ pipeline/                      Python 3.12 (sentence-transformers all-MiniLM-L6-
   ingerir_export.py            exports do Claude e do ChatGPT -> corpus/<corpo> (identidade por uuid; adaptadores)
   gerar_corpus.py              corpo -> viz/data/<corpo>/{nodes,edges}.json + embeddings.npy
   identificar_pares.py         pares genuínos de psi_connections -> pares.json (seeds_config.json)
+  segmentacao.py               markdown de um turno -> parágrafos (regra versionada do ADR-003)
+  gerar_explorar.py            corpus + exports -> viz/data/explorar/ (contrato ms.explorar/1)
 viz/index.html, css/, js/      visualização Three.js (js/hand/: controle por mãos)
+viz/explorar.{html,css,js}     página de leitura de um documento (bibliotecas em viz/vendor/)
 viz/data/<corpo>/              só dados gerados (não versionado)
 docs/                          documentação e transcrições históricas
 _arquivo_auditoria/            material arquivado na limpeza (não versionado; ver docs/limpeza_2026-11-19.md)
@@ -34,6 +37,20 @@ Visualização: `cd viz && python -m http.server 8000` e abrir http://localhost:
 
 Atenção: `gerar_corpus.py` e `--gravar` sobrescrevem dados pessoais; faça backup antes.
 Não renomeie arquivos de `corpus/` com caracteres estranhos (mojibake): `seeds_config.json` e o campo `arquivo` dos nodes dependem desses nomes.
+
+### Dados da página Explorar (ADR-003)
+
+Depois de ingerir um export ou de regenerar um corpo, rode também (a partir de `Mental Surface/`):
+
+```bash
+python pipeline/gerar_explorar.py --backup-chatgpt "<pasta com conversations-000.json e seguintes>"
+```
+
+O script lê `corpus/`, o `exports/claude-*.json` de nome mais recente, o backup do ChatGPT e as arestas de
+`viz/data/`. Escreve só em `viz/data/explorar/`, que contém o texto integral do corpus e fica fora do Git.
+No lugar de `--backup-chatgpt`, pode-se definir `MS_BACKUP_CHATGPT`. Sem esse passo, o botão Explorar não
+aparece nos documentos novos. Mensagem do Claude sem texto no export mais recente é preenchida a partir dos
+`claude-*.json` anteriores: não apague os exports antigos de `exports/`.
 
 ## Ambiente que afeta os números
 

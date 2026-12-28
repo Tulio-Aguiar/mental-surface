@@ -6,6 +6,16 @@ As entradas anteriores a 2026-11-25 foram reconstituídas a partir de documentos
 
 ---
 
+## 2026-12-28 22:36 — Primeira geração de viz/data/explorar (ADR-003)
+
+- Agente responsável: Claude (implementação, geração e testes); Túlio aprovou o ADR-003 e o mockup nesta sessão
+- Fonte: saídas de `pipeline/gerar_explorar.py` e dos testes em `pipeline/tests_explorar/`
+- Tipo: geração de dados derivados e passo novo na pipeline
+- Descrição: novos `pipeline/segmentacao.py` (regra de segmentação, versão 1), `pipeline/gerar_explorar.py`, página `viz/explorar.html` e botão Explorar no painel. Bibliotecas em `viz/vendor/`: marked 18.4.4, DOMPurify 3.5.2, highlight.js 11.13.0, obtidas do npm. Geração a partir de `exports/claude-2026-11-29.json` e do backup do ChatGPT de dezembro: 64 documentos do Personal Brain, 1.015 do Claude e 1.096 do ChatGPT. 221 mensagens sem texto no export de 29/11 foram preenchidas a partir de `claude-2026-09-09.json`. Uma lista com linhas em branco entre os itens conta como um parágrafo
+- Dados afetados: criada a pasta `viz/data/explorar/` (na worktree em que a geração rodou). `corpus/` e `exports/` só foram lidos
+- Documentos afetados: [CHANGELOG.md](CHANGELOG.md), [adr/ADR-003-pagina-explorar.md](adr/ADR-003-pagina-explorar.md), [../README.md](../README.md)
+- Pendente: copiar o passo novo para `docs/instruçõesDeUso.md`; gerar os dados no checkout principal depois de integrar o código
+
 ## 2026-11-30 15:01 — Raiz do repositório movida de Mental Surface para Mentalist
 
 - Agente responsável: Claude (plano, conferências e relatório); Túlio executou os comandos no Git Bash

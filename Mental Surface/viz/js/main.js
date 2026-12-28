@@ -634,9 +634,43 @@ function openPanel(index) {
   document.getElementById("color-desc").textContent =
     COLOR_LABELS[cor] || "padrão";
   renderNeighbors(index);
+  atualizarExplorar(index);
   document.getElementById("panel").classList.add("open");
   panelOpen = true;
   highlightNeighbors(index);
+}
+
+// ── Botão Explorar (ADR-003) ──────────────────────────────────────────────────
+// O id do documento vem do index.json gerado por pipeline/gerar_explorar.py (arquivo .md -> id).
+// Em psi_connections o corpo de origem sai do 'source' do nó.
+const CORPO_DA_ORIGEM = {
+  personal_brain: "personal_brain",
+  claude: "brain_with_claude",
+  chatgpt: "brain_with_others",
+};
+const INDICES_EXPLORAR = {};
+
+function indiceExplorar(corpo) {
+  INDICES_EXPLORAR[corpo] ??= fetch(`data/explorar/${corpo}/index.json`)
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    .catch((e) => {
+      delete INDICES_EXPLORAR[corpo]; // tenta de novo no próximo clique
+      console.warn(`Explorar indisponível para ${corpo}:`, e.message);
+      return {};
+    });
+  return INDICES_EXPLORAR[corpo];
+}
+
+async function atualizarExplorar(nodeIndex) {
+  const link = document.getElementById("panel-explorar");
+  link.hidden = true;
+  const no = NODES[nodeIndex];
+  const corpo = activeCorpus === "psi_connections" ? CORPO_DA_ORIGEM[no.source] : activeCorpus;
+  if (!corpo) return;
+  const id = (await indiceExplorar(corpo))[no.arquivo];
+  if (!id || NODES[selectedNode] !== no) return; // outro nó foi aberto enquanto o índice carregava
+  link.href = `explorar.html?corpo=${corpo}&id=${id}`;
+  link.hidden = false;
 }
 
 function renderNeighbors(nodeIndex) {
