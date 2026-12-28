@@ -28,9 +28,13 @@ marked.use({
   },
 });
 
-function markdown(md, quebras) {
+// Cada parágrafo é desenhado à parte; as definições de link ([ref]: url) valem para o turno todo.
+function markdown(md, quebras, links) {
   const bloco = el("div", "conteudo");
-  bloco.innerHTML = DOMPurify.sanitize(marked.parse(md, { breaks: quebras }), {
+  const opcoes = { ...marked.defaults, breaks: quebras };
+  const lexer = new marked.Lexer(opcoes);
+  Object.assign(lexer.tokens.links, links);
+  bloco.innerHTML = DOMPurify.sanitize(marked.parser(lexer.lex(md), opcoes), {
     FORBID_TAGS: ["img", "picture", "video", "audio", "source", "style", "form", "button"],
     FORBID_ATTR: ["style", "id", "name"],
   });
@@ -46,7 +50,8 @@ function markdown(md, quebras) {
 // "r1.t03" + 2 -> âncora "r1-t03-p02", rótulo "§R1.T03.P02"
 const dois = (n) => String(n).padStart(2, "0");
 const ancoraDe = (turno, n) => `${turno.replace(".", "-")}-p${dois(n)}`;
-const fragmento = (turno, p) => `#${ancoraDe(turno, p.n)}&h=${p.h}`;
+// Com &u= (uuid da mensagem) o endereço sobrevive a renumerações, mesmo com parágrafos repetidos.
+const fragmento = (turno, p) => `#${ancoraDe(turno.id, p.n)}&h=${p.h}${turno.uuid ? `&u=${turno.uuid}` : ""}`;
 
 function hora(iso) {
   if (!iso) return "";
@@ -66,12 +71,13 @@ function turnoEl(turno, tipo) {
   rotulo.id = turno.id.replace(".", "-");
   if (turno.quando) rotulo.title = dia(turno.quando);
   const corpo = el("div", "corpo");
+  const links = marked.lexer(turno.paragrafos.map((p) => p.md).join("\n\n")).links;
   for (const p of turno.paragrafos) {
     const par = el("div", "paragrafo");
     par.id = ancoraDe(turno.id, p.n);
     const a = el("a", "ancora", `§${turno.id.toUpperCase()}.P${dois(p.n)}`);
-    a.href = fragmento(turno.id, p);
-    par.append(a, markdown(p.md, tipo === "conversa"));
+    a.href = fragmento(turno, p);
+    par.append(a, markdown(p.md, tipo === "conversa", links));
     corpo.append(par);
   }
   secao.append(rotulo, corpo);
@@ -157,6 +163,9 @@ function resolver(doc) {
 
   let alvo = turno?.paragrafos.find((p) => p.n === n && (!h || p.h === h));
   let dono = turno;
+  if (!alvo && h) {
+    alvo = turno?.paragrafos.find((p) => p.h === h); // mudou de posição dentro da mesma mensagem
+  }
   if (!alvo && h) {
     dono = turnos.find((t) => t.paragrafos.some((p) => p.h === h));
     alvo = dono?.paragrafos.find((p) => p.h === h);

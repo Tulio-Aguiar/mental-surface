@@ -113,8 +113,13 @@ def texto_chatgpt(msg):
     conteudo = msg.get("content") or {}
     if conteudo.get("content_type") not in ("text", "multimodal_text"):
         return ""  # raciocínio interno e afins
-    if (msg.get("metadata") or {}).get("is_visually_hidden_from_conversation"):
+    meta = msg.get("metadata") or {}
+    if meta.get("is_visually_hidden_from_conversation"):
         return ""
+    if (msg.get("channel") or meta.get("channel")) == "analysis":
+        return ""
+    if (msg.get("recipient") or meta.get("recipient") or "all") != "all":
+        return ""  # chamada de ferramenta
     linhas = []
     for p in conteudo.get("parts") or []:
         if isinstance(p, dict):

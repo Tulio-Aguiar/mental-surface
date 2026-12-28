@@ -112,6 +112,14 @@ class Gerador(unittest.TestCase):
         self.assertEqual(d["turnos"][1]["autor"], "ChatGPT")
         self.assertEqual([t["uuid"] for t in d["ramos_alternativos"][0]["turnos"]], ["outro"])
 
+    def test_chatgpt_canal_de_analise_e_chamada_de_ferramenta_ficam_de_fora(self):
+        def m(**extra):
+            return {"content": {"content_type": "text", "parts": ["x"]}, **extra}
+        for escondida in (m(channel="analysis"), m(recipient="python"), m(metadata={"channel": "analysis"})):
+            self.assertEqual(G.texto_chatgpt(escondida), "")
+        for visivel in (m(), m(channel="final", recipient="all"), m(channel="commentary", recipient="all")):
+            self.assertEqual(G.texto_chatgpt(visivel), "x")
+
     def test_personal_brain_e_um_turno_de_autor_com_id_por_caminho(self):
         self.md("personal_brain", "ensaio.md", resto="# Seção\n\ncorpo")
         self.gerar()
