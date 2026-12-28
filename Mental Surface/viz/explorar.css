@@ -1,0 +1,116 @@
+/* Página Explorar (ADR-003). Tokens próprios; nada herdado de css/style.css. */
+:root {
+  --ms-fundo: #faf9f5;
+  --ms-painel: #f3f0e7;
+  --ms-balao: #ede8dc;
+  --ms-codigo: #f1ede3;
+  --ms-borda: #e2ddcf;
+  --ms-texto: #1f1e1b;
+  --ms-texto-2: #5f5a50;
+  --ms-ancora: #6b665b;
+  --ms-realce: #f4e3b5;
+  --ms-serifa: "Source Serif 4", Georgia, serif;
+  --ms-sans: Inter, system-ui, sans-serif;
+  --ms-mono: "JetBrains Mono", Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--ms-fundo); color: var(--ms-texto); font-family: var(--ms-sans); }
+button { font-family: var(--ms-sans); cursor: pointer; }
+a { color: inherit; }
+.mono { font-family: var(--ms-mono); }
+
+/* ── Menu flutuante ─────────────────────────────────────────── */
+#menu-abrir, #menu { position: fixed; top: 16px; left: 16px; z-index: 10; }
+#menu-abrir {
+  min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--ms-borda);
+  background: var(--ms-painel); color: var(--ms-texto-2); font-size: 14px;
+}
+#menu {
+  width: 256px; max-height: calc(100vh - 32px); overflow: auto; padding: 16px 14px;
+  background: var(--ms-painel); border: 1px solid var(--ms-borda); border-radius: 16px;
+  box-shadow: 0 6px 24px rgba(40, 34, 20, 0.12);
+}
+.menu-topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.menu-marca { font-family: var(--ms-serifa); font-size: 18px; font-weight: 600; padding-left: 6px; }
+#menu-recolher { width: 44px; height: 44px; border: 0; background: transparent; color: var(--ms-texto-2); }
+.menu-rotulo { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ms-ancora); padding: 0 10px; }
+#menu ul { list-style: none; margin: 6px 0 0; padding: 0; }
+#menu li { min-height: 44px; display: flex; align-items: center; padding: 0 10px; font-size: 14px; color: var(--ms-ancora); }
+
+/* ── Coluna de leitura ──────────────────────────────────────── */
+main { max-width: 760px; margin: 0 auto; padding: 72px 20px 80px; box-sizing: content-box; }
+article { display: flex; flex-direction: column; gap: 36px; }
+header { padding-bottom: 24px; border-bottom: 1px solid var(--ms-borda); }
+#selos { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--ms-texto-2); }
+#selos span { padding: 4px 10px; border-radius: 999px; background: var(--ms-painel); border: 1px solid var(--ms-borda); }
+h1 { margin: 12px 0; font-family: var(--ms-serifa); font-weight: 500; font-size: 36px; line-height: 1.2; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+#resumo { margin: 0; font-size: 14px; color: var(--ms-texto-2); }
+footer { padding-top: 24px; border-top: 1px solid var(--ms-borda); font-size: 12px; color: var(--ms-ancora); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+#aviso { margin: 0 0 20px; padding: 10px 14px; border-radius: 10px; background: var(--ms-realce); font-size: 13px; }
+#turnos { display: flex; flex-direction: column; gap: 36px; }
+
+/* ── Turnos ─────────────────────────────────────────────────── */
+.turno { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+/* Conversas longas (milhares de parágrafos): só os turnos perto da tela são desenhados.
+   A caixa avança sobre a margem para as âncoras não serem recortadas. */
+.turno { content-visibility: auto; contain-intrinsic-size: auto 400px; padding: 4px 4px 4px 120px; margin: -4px -4px -4px -120px; }
+.rotulo { font-family: var(--ms-mono); font-size: 11px; color: var(--ms-ancora); scroll-margin-top: 16px; }
+.turno.usuario { align-items: flex-end; }
+.turno.usuario .corpo { max-width: 82%; background: var(--ms-balao); border-radius: 18px; padding: 14px 18px; font-size: 15px; line-height: 1.6; }
+.turno.assistente .corpo, .turno.autor .corpo { font-family: var(--ms-serifa); font-size: 17.5px; line-height: 1.7; }
+.corpo { display: flex; flex-direction: column; gap: 14px; min-width: 0; max-width: 100%; }
+
+.paragrafo { position: relative; min-width: 0; scroll-margin-top: 16px; border-radius: 6px; }
+.paragrafo.alvo { background: var(--ms-realce); box-shadow: 0 0 0 4px var(--ms-realce); }
+.ancora {
+  position: absolute; right: calc(100% + 14px); top: 0.55em; white-space: nowrap; text-decoration: none;
+  font-family: var(--ms-mono); font-size: 11px; line-height: 1.4; color: var(--ms-ancora);
+}
+.usuario .ancora { right: calc(100% + 28px); } /* fora do balão */
+.ancora:hover { color: var(--ms-texto); text-decoration: underline; }
+
+.conteudo { overflow-wrap: anywhere; }
+.conteudo > :first-child { margin-top: 0; }
+.conteudo > :last-child { margin-bottom: 0; }
+.conteudo :is(h1, h2, h3, h4, h5, h6) { font-family: var(--ms-serifa); line-height: 1.3; font-weight: 600; }
+.conteudo h1 { font-size: 1.5em; }
+.conteudo h2 { font-size: 1.3em; }
+.conteudo :is(h3, h4, h5, h6) { font-size: 1.1em; }
+.conteudo li { margin: 4px 0; }
+.conteudo blockquote { margin: 0; padding-left: 14px; border-left: 3px solid var(--ms-borda); color: var(--ms-texto-2); }
+.conteudo hr { border: 0; border-top: 1px solid var(--ms-borda); }
+.conteudo table { display: block; overflow-x: auto; border-collapse: collapse; font-family: var(--ms-sans); font-size: 14px; }
+.conteudo :is(th, td) { border: 1px solid var(--ms-borda); padding: 6px 10px; text-align: left; vertical-align: top; overflow-wrap: normal; }
+.conteudo code { font-family: var(--ms-mono); font-size: 0.82em; background: var(--ms-codigo); border-radius: 4px; padding: 1px 4px; }
+.conteudo pre { overflow-x: auto; background: var(--ms-codigo); border: 1px solid var(--ms-borda); border-radius: 12px; padding: 16px 18px; font-size: 13px; line-height: 1.6; }
+.conteudo pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: normal; }
+
+.hljs-comment, .hljs-quote { color: #6f6a5e; font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type { color: #8a3b6f; }
+.hljs-string, .hljs-regexp, .hljs-addition, .hljs-attr, .hljs-attribute { color: #3f6b2a; }
+.hljs-number, .hljs-symbol, .hljs-bullet, .hljs-meta { color: #8a5200; }
+.hljs-title, .hljs-section, .hljs-name, .hljs-built_in { color: #1f5a8a; }
+.hljs-deletion { color: #9b2c22; }
+
+/* ── Ramos alternativos ─────────────────────────────────────── */
+.ramos { display: flex; flex-direction: column; gap: 14px; }
+.ramos > button {
+  align-self: flex-start; min-height: 44px; padding: 0 14px; border-radius: 10px;
+  border: 1px dashed var(--ms-borda); background: transparent; color: var(--ms-texto-2); font-size: 13px;
+}
+.ramo { display: flex; flex-direction: column; gap: 28px; padding: 16px 0 16px 16px; border-left: 2px dashed var(--ms-borda); }
+.ramo .ancora { position: static; display: block; }
+.ramo h2 { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ms-ancora); }
+
+/* ── Telas estreitas: âncora acima do parágrafo ─────────────── */
+@media (max-width: 1000px) {
+  .ancora { position: static; display: block; margin-bottom: 2px; }
+  .turno { padding-left: 4px; margin-left: -4px; }
+  .paragrafo, .rotulo { scroll-margin-top: 72px; } /* abaixo do botão Menu */
+}
+@media (max-width: 600px) {
+  h1 { font-size: 27px; }
+  .turno.usuario .corpo { max-width: 94%; }
+}

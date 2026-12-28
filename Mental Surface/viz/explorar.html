@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'"
+    />
+    <title>Explorar · Mental Surface</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&family=JetBrains+Mono:wght@400&display=swap"
+    />
+    <link rel="stylesheet" href="explorar.css" />
+  </head>
+  <body>
+    <button type="button" id="menu-abrir" aria-controls="menu" aria-expanded="false">Menu</button>
+
+    <aside id="menu" aria-label="Menu da página Explorar" hidden>
+      <div class="menu-topo">
+        <span class="menu-marca">Mental Surface</span>
+        <button type="button" id="menu-recolher" aria-label="Recolher menu">✕</button>
+      </div>
+      <span class="menu-rotulo">Funções · a definir</span>
+      <ul>
+        <li>Voltar à superfície</li>
+        <li>Índice de turnos</li>
+        <li>Trechos marcados</li>
+        <li>Vizinhos semânticos</li>
+        <li>Notas</li>
+        <li>Buscar nesta conversa</li>
+      </ul>
+    </aside>
+
+    <main>
+      <p id="aviso" role="status" hidden></p>
+      <article id="documento" hidden>
+        <header>
+          <div id="selos"></div>
+          <h1 id="titulo"></h1>
+          <p id="resumo"></p>
+        </header>
+        <div id="turnos"></div>
+        <footer>
+          <span id="fim"></span>
+          <span class="mono" id="origem-arquivo"></span>
+        </footer>
+      </article>
+    </main>
+
+    <script src="vendor/marked.umd.js"></script>
+    <script src="vendor/purify.min.js"></script>
+    <script src="vendor/highlight.min.js"></script>
+    <script src="explorar.js"></script>
+  </body>
+</html>
